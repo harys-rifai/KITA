@@ -1,0 +1,11 @@
+/Users/harysrifai/web/AI-ASSISTANT/target/debug/build/socket2/130571393835a82e/out/socket2-130571393835a82e.d: /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/lib.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockaddr.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/socket.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockref.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sys/unix.rs
+
+/Users/harysrifai/web/AI-ASSISTANT/target/debug/build/socket2/130571393835a82e/out/libsocket2-130571393835a82e.rlib: /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/lib.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockaddr.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/socket.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockref.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sys/unix.rs
+
+/Users/harysrifai/web/AI-ASSISTANT/target/debug/build/socket2/130571393835a82e/out/libsocket2-130571393835a82e.rmeta: /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/lib.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockaddr.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/socket.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockref.rs /Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sys/unix.rs
+
+/Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/lib.rs:
+/Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockaddr.rs:
+/Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/socket.rs:
+/Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sockref.rs:
+/Users/harysrifai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.6.7/src/sys/unix.rs:

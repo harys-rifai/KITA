@@ -1,0 +1,4 @@
+<!doctype html><html><head><meta charset=utf-8><title>KITA</title></head>
+<body><h1>KITA</h1><p>Backend: <span id=s></span></p>
+<script>fetch('http://localhost:8080/health').then(r=>r.text()).then(t=>document.getElementById('s').textContent=t)</script>
+</body></html>

@@ -41,3 +41,5 @@ Fokus: Skalabilitas dan model bisnis langganan bulanan.
 Fitur:
 Mode "Keluarga" (Orang tua bisa memantau progres belajar anak dan jadwal obat kakek/nenek dari satu akun dewasa).
 Paket langganan bulanan terjangkau untuk akses kuota AI tanpa batas.
+## Version Log
+- App v1.0.0 / Backend v1.0.0 (2026-12-24): initial KITA admin UI, reports, version tracking tables.

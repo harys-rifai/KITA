@@ -1,0 +1,125 @@
+<!doctype html><html><head><meta charset=utf-8><title>KITA Admin</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f4f6f9;color:#222}
+nav{background:#1e3a8a;color:#fff;padding:12px 20px;display:flex;gap:20px;align-items:center}
+nav a{color:#fff;text-decoration:none;font-weight:500;cursor:pointer}
+nav a:hover{opacity:.8}
+nav .brand{font-size:20px;font-weight:700;margin-right:20px}.dd{position:relative;display:inline-block}.dd a{cursor:pointer}.ddm{display:none;position:absolute;top:100%;left:0;background:#fff;color:#222;min-width:160px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:6px 0;z-index:10}.dd:hover .ddm{display:block}.ddm a{display:block;padding:8px 14px;color:#222;text-decoration:none;font-size:13px}.ddm a:hover{background:#f1f5f9}
+.container{padding:20px;max-width:1400px;margin:0 auto}
+.card{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat{background:#fff;border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.stat h3{font-size:13px;color:#666;margin-bottom:4px}
+.stat .val{font-size:24px;font-weight:700}
+table{width:100%;border-collapse:collapse;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}th,td{border:1px solid #eef1f6;padding:10px 14px;font-size:13px;text-align:left}th{background:#1e3a8a;color:#fff;font-weight:600}tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:#eef2ff}td{padding:10px 14px}
+th,td{border:1px solid #e5e7eb;padding:8px;font-size:13px;text-align:left}
+th{background:#f9fafb}
+.login{max-width:360px;margin:80px auto;background:#fff;padding:30px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.login h2{text-align:center;margin-bottom:20px}
+.login input{width:100%;padding:10px;margin-bottom:12px;border:1px solid #ddd;border-radius:6px}
+.login button{width:100%;padding:10px;background:#1e3a8a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:16px}
+.alert{padding:10px;border-radius:6px;margin-bottom:8px;font-size:13px}
+.alert.warn{background:#fef3c7;color:#92400e}
+.alert.err{background:#fee2e2;color:#991b1b}
+.alert.ok{background:#d1fae5;color:#065f46}
+.hidden{display:none}.pager{display:flex;gap:8px;align-items:center;margin-top:8px}.pager button{padding:4px 10px;cursor:pointer}.pager span{font-size:13px}
+.page{display:none}.page.active{display:block}
+</style><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head><body>
+
+<div id=loginPage class=login>
+  <h2>KITA Admin Login</h2>
+  <input id=email placeholder="Email" value="budi.ayah@gmail.com">
+  <input id=pass type=password placeholder="Password" value="password">
+  <button onclick="doLogin()">Login</button>
+  <p style="text-align:center;margin-top:10px;font-size:12px;color:#666">Demo: any credentials</p>
+</div>
+
+<div id=app class=hidden>
+<nav>
+  <span class=brand>🔵 KITA</span>
+  <a onclick="show('dashboard')">🏠 Dashboard</a>
+  <div class="dd"><a>👥 Users ▾</a><div class="ddm"><a onclick="show('users')">Manage Users</a><a onclick="show('users')">Roles</a></div></div>
+  <div class="dd"><a>💰 Finance ▾</a><div class="ddm"><a onclick="show('transactions')">Transactions</a><a onclick="show('reports')">Reports</a></div></div>
+  <div class="dd"><a>💊 Health ▾</a><div class="ddm"><a onclick="show('medications')">Medications</a><a onclick="show('schedules')">Schedules</a></div></div>
+  <div class="dd"><a>📍 Tracking ▾</a><div class="ddm"><a onclick="show('locations')">Locations</a><a onclick="show('reports')">History</a></div></div>
+  <a onclick="logout()" style="margin-left:auto">🚪 Logout</a>
+</nav>
+<div class=container>
+  <div id=alerts></div>
+
+  <div id=dashboard class=page active>
+    <h2>Dashboard</h2>
+    <div class=grid id=stats></div>
+<canvas id=histChart height=120></canvas>
+<canvas id=typeChart height=120></canvas>
+  </div>
+
+  <div id=users class=page><h2>Users</h2><div id=usersTable></div></div>
+  <div id=transactions class=page><h2>Transactions</h2><div id=txTable></div></div>
+  <div id=medications class=page><h2>Medications</h2><div id=medTable></div></div>
+  <div id=schedules class=page><h2>Child Schedules</h2><div id=schedTable></div></div>
+  <div id=locations class=page><h2>Locations</h2><div id=locTable></div></div>
+  <div id=reports class=page><h2>Reports</h2><div id=reportArea></div></div>
+</div></div>
+
+<script>
+let token=null;
+async function doLogin(){
+  const email=document.getElementById('email').value;
+  const pass=document.getElementById('pass').value;
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+  const d=await r.json();
+  if(d.ok){token=d.token;document.getElementById('loginPage').classList.add('hidden');document.getElementById('app').classList.remove('hidden');loadAll();}
+  else{alert(d.error||'login failed');}
+}
+function logout(){token=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginPage').classList.remove('hidden');}
+function show(p){document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById(p).classList.add('active');}
+async function api(path){const r=await fetch(path);return r.json();}
+const pageSize=10;const pageState={};
+function table(rows,cols,prefix){if(!rows||!rows.length)return '<p>empty</p>';const key=c=>c!=='id'&&c!=='user';const p=pageState[prefix]||1;const pages=Math.max(1,Math.ceil(rows.length/pageSize));const start=(p-1)*pageSize;const list=rows.slice(start,start+pageSize);
+ let h='<table><tr><th>#</th>'+cols.filter(key).map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+ list.forEach((r,i)=>{h+='<tr><td>'+(start+i+1)+'</td>'+cols.filter(key).map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'</tr>';});
+ h+='</table><div class=pager><button onclick="goPage(''+'+prefix+',1)">«</button><button onclick="goPage(''+'+prefix+','+(p-1)+')">‹</button><span>Page '+p+'/'+pages+'</span><button onclick="goPage(''+'+prefix+','+(p+1)+')">›</button><button onclick="goPage(''+'+prefix+','+pages+')">»</button></div>';
+ return h;}
+function goPage(prefix,p){pageState[prefix]=p;if(prefix==='users')document.getElementById('usersTable').innerHTML=window._users?table(window._users,['id','email','status'],'users'):'';if(prefix==='tx')document.getElementById('txTable').innerHTML=window._tx?table(window._tx,['id','type','amount','merchant'],'tx'):'';if(prefix==='med')document.getElementById('medTable').innerHTML=window._med?table(window._med,['id','name','stock'],'med'):'';if(prefix==='sched')document.getElementById('schedTable').innerHTML=window._sched?table(window._sched,['id','day','activity','done'],'sched'):'';if(prefix==='loc')document.getElementById('locTable').innerHTML=window._loc?table(window._loc,['id','lat','lon','battery'],'loc'):'';}
+
+async function loadAll(){
+  const [users,tx,meds,sched,loc,fin,medrep,child,mrr]=await Promise.all([
+    api('/api/users'),api('/api/transactions'),api('/api/medications'),api('/api/schedules'),api('/api/locations'),
+    api('/api/report/finance'),api('/api/report/medication'),api('/api/report/child'),api('/api/report/mrr')]);
+  document.getElementById('stats').innerHTML=
+    `<div class=stat><h3>Users</h3><div class=val>${users.length}</div></div>`+
+    `<div class=stat><h3>Transactions</h3><div class=val>${tx.length}</div></div>`+
+    `<div class=stat><h3>Medications</h3><div class=val>${meds.length}</div></div>`+
+    `<div class=stat><h3>Schedules</h3><div class=val>${sched.length}</div></div>`;
+  window._users=users;document.getElementById('usersTable').innerHTML=table(users,['id','email','status'],'users');
+  window._tx=tx;document.getElementById('txTable').innerHTML=table(tx,['id','type','amount','merchant'],'tx');
+  window._med=meds;document.getElementById('medTable').innerHTML=table(meds,['id','name','stock'],'med');
+  window._sched=sched;document.getElementById('schedTable').innerHTML=table(sched,['id','day','activity','done'],'sched');
+  window._loc=loc;document.getElementById('locTable').innerHTML=table(loc,['id','lat','lon','battery'],'loc');
+  // alerts
+  let alerts='';
+  meds.forEach(m=>{if(m.stock<=5)alerts+=`<div class="alert warn">Low stock: ${m.name} (${m.stock} left)</div>`;});
+  loc.forEach(l=>{if(l.battery!==null && l.battery<20)alerts+=`<div class="alert err">Low battery device: ${l.battery}%</div>`;});
+  if(!alerts)alerts='<div class="alert ok">All systems nominal</div>';
+  document.getElementById('alerts').innerHTML=alerts;
+  // reports
+  let r='<h3>Finance</h3>'+table(fin,['user','month','income','expense','net'])+
+       '<h3>Medication Compliance</h3>'+table(medrep,['profile','scheduled','taken','pct'])+
+       '<h3>Child Activity</h3>'+table(child,['profile','tasks','done','points'])+
+       '<h3>MRR</h3>'+table(mrr,['month','subs','revenue','method']);
+  document.getElementById('reportArea').innerHTML=r;
+  // historical line graph all combined
+  const byDate={};
+  tx.forEach(t=>{const d=t.date? t.date.slice(0,10):'n/a'; if(!byDate[d])byDate[d]={expense:0,income:0,bill:0,receipt:0}; byDate[d][t.type]=(byDate[d][t.type]||0)+parseFloat(t.amount);});
+  const labels=Object.keys(byDate).sort();
+  const types=['expense','income','bill','receipt'];
+  const colors=['#ef4444','#22c55e','#3b82f6','#f59e0b'];
+  new Chart(document.getElementById('histChart'),{type:'line',data:{labels,datasets:types.map((t,i)=>({label:t,data:labels.map(l=>byDate[l][t]||0),borderColor:colors[i],fill:false,tension:.45,pointRadius:4,pointHoverRadius:7}))},options:{responsive:true,plugins:{title:{display:true,text:'Historical amounts by type'}}}});
+  // per-type timeline
+  new Chart(document.getElementById('typeChart'),{type:'line',data:{labels,datasets:types.map((t,i)=>({label:t,data:labels.map(l=>byDate[l][t]||0),borderColor:colors[i],backgroundColor:colors[i]+'33',fill:true,tension:.45,pointRadius:4,pointHoverRadius:7}))},options:{responsive:true,plugins:{title:{display:true,text:'Timeline per type (stacked area)'}}}});
+}
+</script><footer style="text-align:center;font-size:11px;color:#999;padding:12px">📱 KITA App v1.0.0 • 🔧 Backend v1.0.0 • © 2026</footer>
+</body></html>

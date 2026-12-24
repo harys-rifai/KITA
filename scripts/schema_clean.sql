@@ -12,7 +12,7 @@ CREATE SCHEMA IF NOT EXISTS user_data;
 
 -- Tabel Pengguna Utama (Akun Pembayar / Kepala Keluarga)
 CREATE TABLE master.users (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id SERIAL PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
     phone VARCHAR(50),
     password_hash TEXT NOT NULL,
@@ -28,8 +28,8 @@ CREATE TABLE master.users (
 
 -- Tabel Profil (Multi-Persona: Anak, Dewasa, Lansia)
 CREATE TABLE master.user_profiles (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
     profile_name VARCHAR(100) NOT NULL,              -- Misal: "Budi (Anak)", "Kakek", "Saya"
     age_group VARCHAR(50) NOT NULL,                  -- 'child', 'adult', 'senior'
     pin_security VARCHAR(4),                         -- PIN pengaman keluar mode
@@ -38,8 +38,8 @@ CREATE TABLE master.user_profiles (
 
 -- Tabel Riwayat Pembayaran / Tagihan
 CREATE TABLE master.billing_history (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
     amount DECIMAL(15, 2) DEFAULT 15000.00,
     payment_method VARCHAR(50),                      -- 'gopay', 'dana', 'qris'
     payment_status VARCHAR(50) NOT NULL,             -- 'success', 'pending', 'failed'
@@ -48,8 +48,8 @@ CREATE TABLE master.billing_history (
 
 -- Tabel Perangkat Terdaftar (Device Management)
 CREATE TABLE master.user_devices (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
     
     device_unique_id VARCHAR(255) NOT NULL,          -- UUID hardware / Android ID
     device_name VARCHAR(100),                        -- Misal: "Samsung Galaxy A52"
@@ -66,9 +66,9 @@ CREATE TABLE master.user_devices (
 
 -- Tabel Riwayat Login & Akses (Audit Trail)
 CREATE TABLE master.login_history (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE SET NULL,
-    device_id UUID REFERENCES master.user_devices(id) ON DELETE SET NULL,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE SET NULL,
+    device_id INTEGER REFERENCES master.user_devices(id) ON DELETE SET NULL,
     
     ip_address VARCHAR(50),                          -- IP Publik pengguna
     connection_type VARCHAR(50),                     -- 'WiFi', '4G/Cellular', 'Offline-Mode'
@@ -90,9 +90,9 @@ CREATE TABLE master.login_history (
 
 -- Tabel Transaksi Keuangan (Hasil Scan Struk/Tagihan)
 CREATE TABLE user_data.transactions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE SET NULL,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE SET NULL,
     
     transaction_type VARCHAR(50) NOT NULL,           -- 'bill', 'receipt', 'expense', 'income'
     category VARCHAR(100),
@@ -113,8 +113,8 @@ CREATE INDEX idx_trans_user_date ON user_data.transactions(user_id, transaction_
 
 -- Tabel Pengingat Obat / Tugas (Lansia & Dewasa)
 CREATE TABLE user_data.reminders (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     title VARCHAR(255) NOT NULL,                     -- Data obat (dapat dienkripsi di level app)
     reminder_time TIME NOT NULL,
@@ -127,8 +127,8 @@ CREATE TABLE user_data.reminders (
 
 -- Tabel Jadwal Sekolah & Aktivitas Harian Anak (Scan/Manual)
 CREATE TABLE user_data.child_schedules (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     day_of_week VARCHAR(20) NOT NULL,                -- 'MONDAY', 'TUESDAY', dll.
     start_time TIME NOT NULL,
@@ -145,8 +145,8 @@ CREATE TABLE user_data.child_schedules (
 
 -- Tabel Lokasi GPS Waktu Nyata (Anak & Lansia)
 CREATE TABLE user_data.user_locations (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,
@@ -161,9 +161,9 @@ CREATE INDEX idx_loc_profile_time ON user_data.user_locations(profile_id, captur
 
 -- Tabel Zona Aman (Geofencing)
 CREATE TABLE user_data.safe_zones (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     zone_name VARCHAR(100) NOT NULL,                 -- "SD Negeri 01", "Rumah"
     latitude DOUBLE PRECISION NOT NULL,
@@ -175,9 +175,9 @@ CREATE TABLE user_data.safe_zones (
 
 -- Tabel Status Sinkronisasi Perangkat (Sync Watermark / Checkpoint)
 CREATE TABLE user_data.sync_status (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE CASCADE,
-    device_id UUID REFERENCES master.user_devices(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE CASCADE,
+    device_id INTEGER REFERENCES master.user_devices(id) ON DELETE CASCADE,
     
     last_successful_sync TIMESTAMP NOT NULL,         -- Stempel waktu terakhir sync
     records_synced_count INT DEFAULT 0,
@@ -191,10 +191,10 @@ CREATE TABLE user_data.sync_status (
 
 -- Tabel Telemetri & Log Aktivitas Aplikasi (Analisis UX)
 CREATE TABLE user_data.app_telemetry (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES master.users(id) ON DELETE SET NULL,
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE SET NULL,
-    device_id UUID REFERENCES master.user_devices(id) ON DELETE SET NULL,
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES master.users(id) ON DELETE SET NULL,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE SET NULL,
+    device_id INTEGER REFERENCES master.user_devices(id) ON DELETE SET NULL,
     
     event_name VARCHAR(100) NOT NULL,                -- 'scan_receipt', 'ai_tutor_voice', 'sos_button'
     event_category VARCHAR(50),                      -- 'finance', 'education', 'safety'
@@ -213,8 +213,8 @@ CREATE TABLE user_data.app_telemetry (
 
 -- 1. TABEL MANAJEMEN OBAT (Khusus Lansia / Kesehatan)
 CREATE TABLE user_data.medications (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     medication_name VARCHAR(255) NOT NULL,        -- Misal: "Amlodipine 5mg"
     dosage_instructions TEXT,                     -- Misal: "1 tablet, diminum setelah makan"
@@ -237,9 +237,9 @@ CREATE TABLE user_data.medications (
 
 -- Log Riwayat Minum Obat (Untuk Pantauan Jarak Jauh oleh Anak Dewasa)
 CREATE TABLE user_data.medication_logs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    medication_id UUID REFERENCES user_data.medications(id) ON DELETE CASCADE,
-    profile_id UUID REFERENCES master.user_profiles(id),
+    id SERIAL PRIMARY KEY,
+    medication_id INTEGER REFERENCES user_data.medications(id) ON DELETE CASCADE,
+    profile_id INTEGER REFERENCES master.user_profiles(id),
     
     scheduled_time TIMESTAMP NOT NULL,            -- Kapan seharusnya diminum
     taken_time TIMESTAMP,                         -- Kapan tombol "Sudah Minum" ditekan
@@ -253,8 +253,8 @@ CREATE TABLE user_data.medication_logs (
 
 -- 2. TABEL TO-DO LIST / TUGAS HARIAN (Dewasa & Umum)
 CREATE TABLE user_data.todo_tasks (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    profile_id UUID REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+    id SERIAL PRIMARY KEY,
+    profile_id INTEGER REFERENCES master.user_profiles(id) ON DELETE CASCADE,
     
     task_title VARCHAR(255) NOT NULL,             -- Misal: "Bayar tagihan listrik PLN"
     task_description TEXT,                        -- Detail tambahan
@@ -273,3 +273,42 @@ CREATE TABLE user_data.todo_tasks (
     last_modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+
+-- ============ REPORTING VIEWS ============
+CREATE OR REPLACE VIEW user_data.view_monthly_finance_report AS
+SELECT user_id, TO_CHAR(transaction_date, 'YYYY-MM') AS report_month,
+ SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) AS total_income,
+ SUM(CASE WHEN transaction_type IN ('expense','bill') THEN amount ELSE 0 END) AS total_expense,
+ SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE -amount END) AS net_balance
+FROM user_data.transactions GROUP BY user_id, TO_CHAR(transaction_date,'YYYY-MM');
+
+CREATE OR REPLACE VIEW user_data.view_senior_medication_compliance AS
+SELECT p.profile_name, COUNT(ml.id) AS total_scheduled,
+ SUM(CASE WHEN ml.status='taken' THEN 1 ELSE 0 END) AS total_taken,
+ ROUND((SUM(CASE WHEN ml.status='taken' THEN 1.0 ELSE 0.0 END)/COUNT(ml.id))*100,2) AS compliance_percentage
+FROM user_data.medication_logs ml JOIN master.user_profiles p ON ml.profile_id=p.id
+GROUP BY p.profile_name;
+
+CREATE OR REPLACE VIEW user_data.view_child_activity_score AS
+SELECT p.profile_name, COUNT(cs.id) AS total_tasks,
+ SUM(CASE WHEN cs.is_completed=TRUE THEN 1 ELSE 0 END) AS completed_tasks,
+ (SUM(CASE WHEN cs.is_completed=TRUE THEN 1 ELSE 0 END)*50) AS total_points_earned
+FROM user_data.child_schedules cs JOIN master.user_profiles p ON cs.profile_id=p.id
+GROUP BY p.profile_name;
+
+CREATE OR REPLACE VIEW master.view_admin_mrr_report AS
+SELECT TO_CHAR(transaction_time,'YYYY-MM') AS billing_month, COUNT(id) AS total_subscribers,
+ SUM(amount) AS total_revenue_idr, payment_method
+FROM master.billing_history WHERE payment_status='success'
+GROUP BY TO_CHAR(transaction_time,'YYYY-MM'), payment_method;
+
+CREATE TABLE IF NOT EXISTS master.apps_versions (
+    id SERIAL PRIMARY KEY, version VARCHAR(50) NOT NULL, release_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    features TEXT, status VARCHAR(20) DEFAULT 'released'
+);
+CREATE TABLE IF NOT EXISTS master.backend_versions (
+    id SERIAL PRIMARY KEY, version VARCHAR(50) NOT NULL, release_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    features TEXT, status VARCHAR(20) DEFAULT 'released'
+);
+INSERT INTO master.apps_versions (version, features, status) VALUES ('1.0.0','Initial KITA release','released') ON CONFLICT DO NOTHING;
+INSERT INTO master.backend_versions (version, features, status) VALUES ('1.0.0','Axum + PostgreSQL + reports + admin UI','released') ON CONFLICT DO NOTHING;

@@ -18,7 +18,7 @@ Strategi: Partisi Tahunan (misal: partisi tahun 2025, 2026, dst.).
 Untuk mempartisi tabel di PostgreSQL, tabel induk harus dibuat dengan klausa PARTITION BY RANGE.
 -- 1. Buat Tabel Induk Terpartisi
 CREATE TABLE user_data.user_locations (
-    id UUID DEFAULT gen_random_uuid(),
+    id int DEFAULT gen_random_uuid(),
     profile_id UUID NOT NULL,
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,

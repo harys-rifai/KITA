@@ -44,6 +44,8 @@ async fn main() {
         .route("/api/backend_versions", get(list_backend_ver))
         .route("/api/config", get(list_config))
         .route("/api/notify_issue", get(list_notify))
+        .route("/api/crud/:table", axum::routing::get(crud_list).post(crud_create).put(crud_update_all))
+        .route("/api/crud/:table/:id", axum::routing::get(crud_get).put(crud_update_one).delete(crud_delete_one))
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
@@ -180,4 +182,89 @@ async fn list_config(axum::extract::State(s): axum::extract::State<Arc<AppState>
     let rows = sqlx::query!("SELECT id, config_key, config_value FROM master.app_config").fetch_all(&s.pool).await.unwrap();
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"key":r.config_key,"value":r.config_value.to_string()})).collect();
     Json(serde_json::json!(v))
+}
+
+async fn crud_delete_one(axum::extract::Path((table,id)): axum::extract::Path<(String,i64)>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let allowed=["users","transactions","medications","child_schedules","user_locations","todo_tasks","reminders","safe_zones","user_profiles","medication_logs"];
+    if !allowed.contains(&table.as_str()) { return Json(serde_json::json!({"ok":false,"error":"not allowed"})); }
+    let q=format!("DELETE FROM {} WHERE id=$1", table.replace("users","master.users").replace("transactions","user_data.transactions").replace("medications","user_data.medications").replace("child_schedules","user_data.child_schedules").replace("user_locations","user_data.user_locations").replace("todo_tasks","user_data.todo_tasks").replace("reminders","user_data.reminders").replace("safe_zones","user_data.safe_zones").replace("user_profiles","master.user_profiles").replace("medication_logs","user_data.medication_logs"));
+    let r=sqlx::query(&q).bind(id).execute(&s.pool).await;
+    match r { Ok(_) => Json(serde_json::json!({"ok":true})), Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})) }
+}
+
+
+fn table_name(t: &str) -> Option<&'static str> {
+    match t {
+        "users" => Some("master.users"),
+        "user_profiles" => Some("master.user_profiles"),
+        "billing_history" => Some("master.billing_history"),
+        "user_devices" => Some("master.user_devices"),
+        "login_history" => Some("master.login_history"),
+        "transactions" => Some("user_data.transactions"),
+        "medications" => Some("user_data.medications"),
+        "medication_logs" => Some("user_data.medication_logs"),
+        "child_schedules" => Some("user_data.child_schedules"),
+        "user_locations" => Some("user_data.user_locations"),
+        "safe_zones" => Some("user_data.safe_zones"),
+        "reminders" => Some("user_data.reminders"),
+        "todo_tasks" => Some("user_data.todo_tasks"),
+        "sync_status" => Some("user_data.sync_status"),
+        "app_telemetry" => Some("user_data.app_telemetry"),
+        _ => None,
+    }
+}
+
+async fn crud_list(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
+    let q = format!("SELECT row_to_json(t) FROM {} t", qn);
+    let rows: Vec<(serde_json::Value,)> = sqlx::query_as(&q).fetch_all(&s.pool).await.unwrap_or_default();
+    let v: Vec<_> = rows.into_iter().map(|r| r.0).collect();
+    Json(serde_json::json!(v))
+}
+async fn crud_get(axum::extract::Path((table,id)): axum::extract::Path<(String,String)>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
+    let q = format!("SELECT row_to_json(t) FROM {} t WHERE id=$1", qn);
+    let row: Option<(serde_json::Value,)> = sqlx::query_as(&q).bind(id).fetch_optional(&s.pool).await.unwrap_or(None);
+    Json(serde_json::json!(row.map(|r| r.0)))
+}
+async fn crud_create(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
+    let obj = body.as_object().cloned().unwrap_or_default();
+    if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
+    let cols: Vec<&String> = obj.keys().collect();
+    let placeholders: Vec<String> = (1..=cols.len()).map(|i| format!("${}", i)).collect();
+    // simpler: just insert and return ok
+    let q = format!("INSERT INTO {} ({}) VALUES ({})", qn, cols.iter().map(|c| format!("\"{}\"", c)).collect::<Vec<_>>().join(","), placeholders.join(","));
+    let mut query = sqlx::query(&q);
+    for c in &cols {
+        let v = &obj[*c];
+        if v.is_null() { query = query.bind(None::<String>); }
+        else if let Some(n)=v.as_i64() { query = query.bind(n); }
+        else if let Some(n)=v.as_f64() { query = query.bind(n); }
+        else if let Some(b)=v.as_bool() { query = query.bind(b); }
+        else { query = query.bind(v.to_string().trim_matches('"').to_string()); }
+    }
+    match query.execute(&s.pool).await { Ok(_) => Json(serde_json::json!({"ok":true})), Err(e)=>Json(serde_json::json!({"ok":false,"error":e.to_string()})) }
+}
+async fn crud_update_one(axum::extract::Path((table,id)): axum::extract::Path<(String,String)>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
+    let obj = body.as_object().cloned().unwrap_or_default();
+    if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
+    let cols: Vec<&String> = obj.keys().collect();
+    let sets: Vec<String> = cols.iter().enumerate().map(|(i,c)| format!("\"{}\"=${}", c, i+1)).collect();
+    let q = format!("UPDATE {} SET {} WHERE id=${}", qn, sets.join(","), cols.len()+1);
+    let mut query = sqlx::query(&q);
+    for c in &cols {
+        let v = &obj[*c];
+        if v.is_null() { query = query.bind(None::<String>); }
+        else if let Some(n)=v.as_i64() { query = query.bind(n); }
+        else if let Some(n)=v.as_f64() { query = query.bind(n); }
+        else if let Some(b)=v.as_bool() { query = query.bind(b); }
+        else { query = query.bind(v.to_string().trim_matches('"').to_string()); }
+    }
+    query = query.bind(id);
+    match query.execute(&s.pool).await { Ok(_) => Json(serde_json::json!({"ok":true})), Err(e)=>Json(serde_json::json!({"ok":false,"error":e.to_string()})) }
+}
+async fn crud_update_all(axum::extract::Path(_table): axum::extract::Path<String>, axum::extract::State(_s): axum::extract::State<Arc<AppState>>, axum::extract::Json(_body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({"ok":false,"error":"use /:id"}))
 }

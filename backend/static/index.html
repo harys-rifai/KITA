@@ -47,7 +47,7 @@ th{background:#f9fafb}
   <span class=brand>🔵 KITA</span>
   <a onclick="show('dashboard')">🏠 Dashboard</a>
   <div class="dd"><a>👥 Users ▾</a><div class="ddm"><a onclick="show('users')">👤 Manage Users</a><a onclick="show('users')">🛡️ Roles</a></div></div>
-  <div class="dd"><a>💰 Finance ▾</a><div class="ddm"><a onclick="show('transactions')">💳 Transactions</a><a onclick="show('reports')">📊 Reports</a></div></div>
+  <div class="dd"><a>💰 Finance ▾</a><div class="ddm"><a onclick="show('transactions')">💳 Transactions</a><a onclick="show('reports')">📊 Reports</a><a onclick="show('history')">📜 History</a></div></div>
   <div class="dd"><a>💊 Health ▾</a><div class="ddm"><a onclick="show('medications')">💊 Medications</a><a onclick="show('schedules')">📅 Schedules</a></div></div>
   <div class="dd"><a>📍 Tracking ▾</a><div class="ddm"><a onclick="show('locations')">📍 Locations</a><a onclick="show('reports')">📜 History</a></div></div>
   <button onclick="toggleNotify()" id=bellBtn style="background:none;border:none;color:#fff;cursor:pointer;font-size:18px">🔔</button>
@@ -68,6 +68,7 @@ th{background:#f9fafb}
   <div id=schedules class=page><h2>Child Schedules</h2><div id=schedTable></div></div>
   <div id=locations class=page><h2>Locations</h2><div id=locTable></div></div>
   <div id=reports class=page><h2>Reports</h2><div id=reportArea></div></div>
+  <div id=history class=page><h2>History</h2><div id=histTabs></div><div id=histTable></div></div>
 </div></div>
 <div id=notifyPanel class=hidden style="position:fixed;top:60px;right:20px;background:#fff;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:12px;max-width:320px;z-index:100"></div>
 
@@ -85,16 +86,19 @@ function toggleTheme(){document.body.classList.toggle('dark');localStorage.setIt
 function toggleNotify(){const p=document.getElementById('notifyPanel');if(p.classList.contains('hidden')){p.classList.remove('hidden');p.innerHTML=window._notifs.map(n=>`<div class="alert ${n.level==='err'?'err':n.level==='warn'?'warn':'ok'}"><b>${n.title}</b><br>${n.message}</div>`).join('');}else{p.classList.add('hidden');}}
 function logout(){token=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginPage').classList.remove('hidden');}
 function show(p){document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById(p).classList.add('active');}
+function showHist(t){window._currentHist=t;const d=window._histData[t]||[];const cols=Object.keys(d[0]||{});document.getElementById('histTable').innerHTML=table(d,cols,t);}
 async function api(path){const r=await fetch(path);return r.json();}
 const pageSize=10;const pageState={};
 function goPage(prefix,p){pageState[prefix]=p;loadAll();}
 function table(rows,cols,prefix){if(!rows||!rows.length)return '<p>empty</p>';const key=c=>c!=='id'&&c!=='user';const p=pageState[prefix]||1;const pages=Math.max(1,Math.ceil(rows.length/pageSize));const start=(p-1)*pageSize;const list=rows.slice(start,start+pageSize);
- let h='<table><tr><th>#</th>'+cols.filter(key).map(c=>'<th>'+c+'</th>').join('')+'</tr>';
- list.forEach((r,i)=>{h+='<tr><td>'+(start+i+1)+'</td>'+cols.filter(key).map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'</tr>';});
+ let h='<table><tr><th>#</th>'+cols.filter(key).map(c=>'<th>'+c+'</th>').join('')+'<th>Actions</th></tr>';
+ list.forEach((r,i)=>{h+='<tr><td>'+(start+i+1)+'</td>'+cols.filter(key).map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'<td><button onclick="delRow(''+prefix+'','+JSON.stringify(r.id)+')">Delete</button></td></tr>';});
  const prev=p-1<1?1:p-1;const next=p+1>pages?pages:p+1;
  h+='</table><div class="pager"><button onclick="goPage(\''+prefix+'\',1)">«</button><button onclick="goPage(\''+prefix+'\','+prev+')">‹</button><span>Page '+p+'/'+pages+'</span><button onclick="goPage(\''+prefix+'\','+next+')">›</button><button onclick="goPage(\''+prefix+'\','+pages+')">»</button></div>';
  return h;}
 
+async function delRow(t,id){if(!confirm('Delete?'))return;await fetch('/api/crud/'+t+'/'+id,{method:'DELETE'});loadAll();}
+async function addRow(t){const b=prompt('JSON body');if(!b)return;try{await fetch('/api/crud/'+t,{method:'POST',headers:{'Content-Type':'application/json'},body:b});loadAll();}catch(e){alert(e);}}
 async function loadAll(){
   const [users,tx,meds,sched,loc,fin,medrep,child,mrr]=await Promise.all([
     api('/api/users'),api('/api/transactions'),api('/api/medications'),api('/api/schedules'),api('/api/locations'),
@@ -109,6 +113,15 @@ async function loadAll(){
   window._med=meds;document.getElementById('medTable').innerHTML=table(meds,['id','name','stock'],'med');
   window._sched=sched;document.getElementById('schedTable').innerHTML=table(sched,['id','day','activity','done'],'sched');
   window._loc=loc;document.getElementById('locTable').innerHTML=table(loc,['id','lat','lon','battery'],'loc');
+  // history tabs
+  const histTabs=['users','transactions','medications','schedules','locations','profiles','billing','devices','login_history','reminders','safe_zones','todo_tasks','sync_status','telemetry','medication_logs','apps_versions','backend_versions','config','notify_issue'];
+  window._histData={};
+  await Promise.all(histTabs.map(async t=>{
+    const ep=t==='users'?'users':t==='transactions'?'transactions':t==='medications'?'medications':t==='schedules'?'schedules':t==='locations'?'locations':t==='profiles'?'profiles':t==='billing'?'billing':t==='devices'?'devices':t==='login_history'?'login_history':t==='reminders'?'reminders':t==='safe_zones'?'safe_zones':t==='todo_tasks'?'todo_tasks':t==='sync_status'?'sync_status':t==='telemetry'?'telemetry':t==='medication_logs'?'medication_logs':t==='apps_versions'?'apps_versions':t==='backend_versions'?'backend_versions':t==='config'?'config':t==='notify_issue'?'notify_issue':'users';
+    try{window._histData[t]=await api('/api/'+ep);}catch(e){window._histData[t]=[];}
+  }));
+  document.getElementById('histTabs').innerHTML=histTabs.map(t=>`<button onclick="showHist('${t}')" style="margin:4px;padding:6px 10px;cursor:pointer">${t}</button>`).join('')+`<button onclick="addRow(window._currentHist||'users')" style="margin:4px;padding:6px 10px;cursor:pointer">+ Add</button>`;
+  showHist('users');
   // notify
   const notifs=await api('/api/notify_issue');
   window._notifs=notifs;

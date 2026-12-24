@@ -1,7 +1,13 @@
 <!doctype html><html><head><meta charset=utf-8><title>KITA Admin</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#f4f6f9;color:#222}
+body{font-family:system-ui,sans-serif;background:#f4f6f9;color:#222;transition:background .3s,color .3s}
+body.dark{background:#0f172a;color:#e2e8f0}
+body.dark nav{background:#1e293b}
+body.dark .card,body.dark .stat,body.dark table{background:#1e293b;color:#e2e8f0}
+body.dark th{background:#334155;color:#fff}
+body.dark td{border-color:#334155}
+body.dark tbody tr:nth-child(even){background:#1e293b}
 nav{background:#1e3a8a;color:#fff;padding:12px 20px;display:flex;gap:20px;align-items:center}
 nav a{color:#fff;text-decoration:none;font-weight:500;cursor:pointer}
 nav a:hover{opacity:.8}
@@ -44,7 +50,8 @@ th{background:#f9fafb}
   <div class="dd"><a>💰 Finance ▾</a><div class="ddm"><a onclick="show('transactions')">Transactions</a><a onclick="show('reports')">Reports</a></div></div>
   <div class="dd"><a>💊 Health ▾</a><div class="ddm"><a onclick="show('medications')">Medications</a><a onclick="show('schedules')">Schedules</a></div></div>
   <div class="dd"><a>📍 Tracking ▾</a><div class="ddm"><a onclick="show('locations')">Locations</a><a onclick="show('reports')">History</a></div></div>
-  <a onclick="logout()" style="margin-left:auto">🚪 Logout</a>
+  <button onclick="toggleTheme()" style="margin-left:auto;background:none;border:none;color:#fff;cursor:pointer;font-size:18px">🌓</button>
+  <a onclick="logout()">🚪 Logout</a>
 </nav>
 <div class=container>
   <div id=alerts></div>
@@ -65,7 +72,7 @@ th{background:#f9fafb}
 </div></div>
 
 <script>
-let token=null;
+let token=null;if(localStorage.getItem('theme')==='dark')document.body.classList.add('dark');
 async function doLogin(){
   const email=document.getElementById('email').value;
   const pass=document.getElementById('pass').value;
@@ -74,6 +81,7 @@ async function doLogin(){
   if(d.ok){token=d.token;document.getElementById('loginPage').classList.add('hidden');document.getElementById('app').classList.remove('hidden');loadAll();}
   else{alert(d.error||'login failed');}
 }
+function toggleTheme(){document.body.classList.toggle('dark');localStorage.setItem('theme',document.body.classList.contains('dark')?'dark':'light');}
 function logout(){token=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginPage').classList.remove('hidden');}
 function show(p){document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById(p).classList.add('active');}
 async function api(path){const r=await fetch(path);return r.json();}

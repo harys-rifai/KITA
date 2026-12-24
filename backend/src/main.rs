@@ -43,6 +43,7 @@ async fn main() {
         .route("/api/apps_versions", get(list_apps_ver))
         .route("/api/backend_versions", get(list_backend_ver))
         .route("/api/config", get(list_config))
+        .route("/api/notify_issue", get(list_notify))
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
@@ -169,6 +170,12 @@ async fn list_backend_ver(axum::extract::State(s): axum::extract::State<Arc<AppS
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"version":r.version,"date":r.release_date.map(|d| d.to_string()).unwrap_or_default(),"features":r.features,"status":r.status})).collect();
     Json(serde_json::json!(v))
 }
+async fn list_notify(axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let rows = sqlx::query!("SELECT id, title, message, level, is_read FROM master.notify_issue ORDER BY id DESC").fetch_all(&s.pool).await.unwrap();
+    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"title":r.title,"message":r.message,"level":r.level,"read":r.is_read})).collect();
+    Json(serde_json::json!(v))
+}
+
 async fn list_config(axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
     let rows = sqlx::query!("SELECT id, config_key, config_value FROM master.app_config").fetch_all(&s.pool).await.unwrap();
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"key":r.config_key,"value":r.config_value.to_string()})).collect();

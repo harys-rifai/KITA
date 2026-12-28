@@ -259,6 +259,7 @@ id:{
  'fam.medName':'Nama obat','fam.dosage':'Dosis / instruksi','fam.schedTimes':'Jam minum (mis. 08:00,20:00)','fam.repeat':'Pengulangan','fam.stock':'Stok',
  'fam.remTitle':'Judul reminder','fam.time':'Jam','fam.rulesTitle':'Aturan untuk profil ini','fam.sos':'Tombol SOS',
  'np.user':'Username login','np.userPh':'kosongkan = otomatis','np.mpass':'Password login','np.passPh':'kosongkan = dibuatkan',
+ 'np.link':'Akun User','np.linkNone':'— Tidak tertaut —','np.linkNew':'＋ Buat user baru (username/password di bawah)',
  'cred.title':'Akun Anggota Dibuat','cred.sub':'Simpan kredensial untuk','cred.user':'Username','cred.pass':'Password','cred.warn':'Simpan baik-baik — password ini hanya ditampilkan sekali.',
  'pm.adultOnly':'Hanya mode Dewasa yang bisa mengelola anggota',
  'bio.birth':'Tanggal lahir','bio.gender':'Jenis kelamin','bio.job':'Pekerjaan','bio.religion':'Agama','bio.addr':'Alamat','bio.emerg':'Kontak darurat',
@@ -318,6 +319,7 @@ en:{
  'fam.medName':'Medicine name','fam.dosage':'Dosage / instructions','fam.schedTimes':'Times (e.g. 08:00,20:00)','fam.repeat':'Repeat','fam.stock':'Stock',
  'fam.remTitle':'Reminder title','fam.time':'Time','fam.rulesTitle':'Rules for this profile','fam.sos':'SOS button',
  'np.user':'Login username','np.userPh':'empty = auto','np.mpass':'Login password','np.passPh':'empty = generated',
+ 'np.link':'User account','np.linkNone':'— Not linked —','np.linkNew':'+ Create new user (username/password below)',
  'cred.title':'Member Account Created','cred.sub':'Save credentials for','cred.user':'Username','cred.pass':'Password','cred.warn':'Save these — the password is shown only once.',
  'pm.adultOnly':'Only Adult mode can manage members',
  'bio.birth':'Birth date','bio.gender':'Gender','bio.job':'Occupation','bio.religion':'Religion','bio.addr':'Address','bio.emerg':'Emergency contact',
@@ -482,9 +484,14 @@ async function submitChangePw(){
   if(r&&r.ok){closeModal();toast(t('pw.done'))}
   else toast(r?r.error:t('pw.fail'),true);
 }
-let editingProfile=null;
-function profileForm(p){
-  editingProfile=p?p.id:null;
+let editingProfile=null, editingProfileLink=null, npMembers=[];
+async function profileForm(p){
+  editingProfile=p?p.id:null; editingProfileLink=p?(p.linked_user_id||null):null;
+  npMembers=((await api('/api/family/members?user_id='+session.user_id))||{}).members||[];
+  const memOpts=npMembers.map(m=>`<option value="${m.id}"${p&&p.linked_user_id===m.id?' selected':''}>${m.username||m.email||('user '+m.id)} · ${m.member_role||''}</option>`).join('');
+  const linkSel=p
+    ? `<option value="">${t('np.linkNone')}</option>${memOpts}`
+    : `<option value="">${t('np.linkNew')}</option>${memOpts}`;
   openModal(`<h2>${p?t('np.edit'):t('np.title')}</h2>
     <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100" value="${p?String(p.profile_name||'').replace(/"/g,'&quot;'):''}"></div>
     <div class="field"><label>${t('np.mode')}</label><select id="npGroup">
@@ -492,11 +499,13 @@ function profileForm(p){
       <option value="child"${p&&p.age_group==='child'?' selected':''}>${t('grp.child')}</option>
       <option value="senior"${p&&p.age_group==='senior'?' selected':''}>${t('grp.senior')}</option></select></div>
     <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4" placeholder="${p&&p.pin_security?'••••':'—'}"></div>
-    ${p?'':`<div class="grid c2">
+    <div class="field"><label>${t('np.link')}</label><select id="npLink" onchange="npLinkChanged()">${linkSel}</select></div>
+    ${p?'':`<div class="grid c2" id="npCreds">
       <div class="field"><label>${t('np.user')}</label><input id="npUser" maxlength="50" placeholder="${t('np.userPh')}"></div>
       <div class="field"><label>${t('np.mpass')}</label><input id="npPass" type="text" minlength="4" placeholder="${t('np.passPh')}"></div></div>`}
     <div class="actions"><button class="btn" onclick="saveProfile()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
+function npLinkChanged(){const el=$('npCreds');if(el)el.style.display=$('npLink').value?'none':''}
 function adultOnly(){const ap=S.get('kita_profile');return !ap||ap.age_group==='adult'}
 function createProfile(){ if(!adultOnly()){toast(t('pm.adultOnly'),true);return} profileForm(null); }
 async function editProfileById(id){
@@ -506,12 +515,14 @@ async function editProfileById(id){
 async function manageProfiles(){
   if(!adultOnly()){toast(t('pm.adultOnly'),true);return}
   const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const members=((await api('/api/family/members?user_id='+session.user_id))||{}).members||[];
+  const mname=id=>{const m=members.find(x=>x.id===id);return m?(m.username||m.email||('#'+id)):''};
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
   const lbl=g=>t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));
   const rows=profiles.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
     <span style="font-size:20px">${emo(p.age_group)}</span>
     <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${p.profile_name||lbl(p.age_group)}</div>
-    <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒 PIN':''}</div></div>
+    <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒 PIN':''}${p.linked_user_id?' · 🔗 '+mname(p.linked_user_id):''}</div></div>
     <button class="btn ghost sm" onclick="editProfileById(${p.id})">${t('pm.edit')}</button>
     <button class="btn ghost sm" onclick="delProfile(${p.id})" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
   openModal(`<h2>${t('pm.title')}</h2>
@@ -528,12 +539,27 @@ async function delProfile(id){
 async function saveProfile(){
   const name=$('npName').value.trim();if(!name){toast(t('np.nameReq'),true);return}
   const pin=$('npPin').value;
+  const link=$('npLink')?$('npLink').value:'';
   if(editingProfile){
     const data={profile_name:name,age_group:$('npGroup').value};
     if(pin)data.pin_security=pin.slice(0,4);
     const r=await api('/api/crud/user_profiles/'+editingProfile,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-    if(r&&(r.ok||r.ok===undefined)){closeModal();DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('np.done'));}
-    else toast(t('saveFail'),true);
+    if(!(r&&(r.ok||r.ok===undefined))){toast(t('saveFail'),true);return}
+    const newLink=link?parseInt(link):null;
+    if(newLink!==editingProfileLink){
+      const lr=await post('/api/family/link',{profile_id:editingProfile,user_id:newLink});
+      if(!lr||lr.ok===false){toast(lr?lr.error:t('saveFail'),true);return}
+    }
+    closeModal();DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('np.done'));
+    return;
+  }
+  // create: jika memilih user anggota existing → profile tertaut saja; jika kosong → buat user baru
+  if(link){
+    const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value,linked_user_id:parseInt(link)};
+    if(pin)data.pin_security=pin.slice(0,4);
+    const r=await api('/api/crud/user_profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(r&&(r.ok||r.ok!==false)){closeModal();DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('np.done'));}
+    else toast(r&&r.error?t('saveFail'):t('saveFail'),true);
     return;
   }
   // create → /api/family/member: buat users row (parent_user_id) + profile tertaut

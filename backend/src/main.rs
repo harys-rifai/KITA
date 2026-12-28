@@ -91,6 +91,7 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/password/reset", axum::routing::post(password_reset))
         .route("/api/family/member", axum::routing::post(family_member_add))
         .route("/api/family/members", get(family_members))
+        .route("/api/family/link", axum::routing::post(family_link))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -806,6 +807,21 @@ async fn family_member_add(axum::extract::State(s): axum::extract::State<Arc<App
         parent_id, name, role, pin, u.id).execute(&s.pool).await;
     Json(serde_json::json!({"ok":true,"user_id":u.id,"username":username,"generated_password":if body.get("password").and_then(|v|v.as_str()).unwrap_or("").len()>=4 {serde_json::Value::Null}else{serde_json::json!(pass)}}))
 }
+// POST /api/family/link {profile_id, user_id|null} — tautkan/lepas tautan profile ke user.
+// user_id boleh: akun induk itu sendiri, atau users row dengan parent_user_id = pemilik profil.
+async fn family_link(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let pid: i32 = body.get("profile_id").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    let target: Option<i32> = body.get("user_id").and_then(|v| if v.is_null() { Some(None) } else { v.as_i64().map(|x| Some(x as i32)) }).flatten();
+    let prof = sqlx::query!("SELECT id, user_id FROM master.user_profiles WHERE id=$1", pid).fetch_optional(&s.pool).await.unwrap_or(None);
+    let Some(p) = prof else { return Json(serde_json::json!({"ok":false,"error":"profil tidak ditemukan"})); };
+    if let Some(uid) = target {
+        let ok = sqlx::query!("SELECT EXISTS(SELECT 1 FROM master.users WHERE id=$1 AND (id=$2 OR parent_user_id=$2)) AS \"e!\"", uid, p.user_id).fetch_one(&s.pool).await.map(|r| r.e).unwrap_or(false);
+        if !ok { return Json(serde_json::json!({"ok":false,"error":"user bukan anggota keluarga ini"})); }
+    }
+    let r = sqlx::query!("UPDATE master.user_profiles SET linked_user_id=$2 WHERE id=$1", pid, target).execute(&s.pool).await;
+    match r { Ok(_) => Json(serde_json::json!({"ok":true})), Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})) }
+}
+
 // GET /api/family/members?user_id= — daftar user anggota di bawah parent
 async fn family_members(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);

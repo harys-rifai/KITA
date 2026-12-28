@@ -17,10 +17,45 @@ async fn main() {
     let pool = PgPoolOptions::new().max_connections(5).connect(&db_url).await.unwrap();
     let state = Arc::new(AppState { pool });
 
-    let app = Router::new()
+    let api = api_routes().with_state(state);
+
+    // :8080 — admin dashboard + mobile-style app + API
+    let admin = Router::new()
         .route("/", get(|| async { Html(include_str!("../static/index.html")) }))
         .route("/app", get(|| async { Html(include_str!("../static/app.html")) }))
         .route("/health", get(|| async { "ok" }))
+        .merge(api.clone());
+
+    // :8070 — web user client + API (router sama, tanpa CORS)
+    let web = Router::new()
+        .route("/", get(|| async { Html(include_str!("../../web/index.html")) }))
+        .route("/health", get(|| async { "ok" }))
+        .merge(api);
+
+    // listener web client (port 8070) — background task
+    let web_addr = SocketAddr::from(([0, 0, 0, 0], 8070));
+    match tokio::net::TcpListener::bind(web_addr).await {
+        Ok(l) => {
+            tracing::info!("web client listening on {}", web_addr);
+            tokio::spawn(async move { axum::serve(l, web).await.unwrap() });
+        }
+        Err(e) => tracing::error!("failed to bind {}: {} (web client disabled)", web_addr, e),
+    }
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
+    tracing::info!("listening on {}", addr);
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::error!("failed to bind {}: {} (is another instance already running?)", addr, e);
+            std::process::exit(1);
+        }
+    };
+    axum::serve(listener, admin).await.unwrap();
+}
+
+fn api_routes() -> Router<Arc<AppState>> {
+    Router::new()
         .route("/api/login", axum::routing::post(login))
         .route("/api/users", get(list_users))
         .route("/api/profiles", get(list_profiles))
@@ -64,18 +99,6 @@ async fn main() {
         .route("/api/crud/:table", axum::routing::get(crud_list).post(crud_create).put(crud_update_all))
         .route("/api/crud/:table/columns", get(crud_columns))
         .route("/api/crud/:table/:id", axum::routing::get(crud_get).put(crud_update_one).delete(crud_delete_one))
-        .with_state(state);
-
-    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
-    tracing::info!("listening on {}", addr);
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            tracing::error!("failed to bind {}: {} (is another instance already running?)", addr, e);
-            std::process::exit(1);
-        }
-    };
-    axum::serve(listener, app).await.unwrap();
 }
 
 async fn list_users(axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {

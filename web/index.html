@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KITA — Asisten Keluarga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --brand:#6366f1;--brand2:#8b5cf6;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;
+  --bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;
+  --shadow:0 1px 3px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05);
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink);outline:none;transition:border .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+.hidden{display:none!important}
+
+/* ============ AUTH ============ */
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 55%,#db2777 100%)}
+.auth-card{background:rgba(255,255,255,.97);border-radius:20px;padding:36px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.auth-card h1{font-size:26px;font-weight:800;background:linear-gradient(90deg,var(--brand),#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+.auth-card .sub{color:var(--mut);font-size:13px;margin:4px 0 20px}
+.tabs{display:flex;background:#f1f5f9;border-radius:10px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;padding:9px;border:none;background:none;border-radius:8px;font-weight:600;color:var(--mut)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:none;border-radius:10px;background:linear-gradient(90deg,var(--brand),var(--brand2));color:#fff;font-weight:700;font-size:14px;width:100%;transition:transform .1s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(99,102,241,.35)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);width:auto}
+.btn.sm{padding:7px 12px;font-size:12.5px;width:auto;border-radius:8px}
+.btn.danger{background:var(--bad)}
+.auth-err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+.lang-btn{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);color:#fff;padding:6px 14px;border-radius:20px;font-weight:700;font-size:12px}
+
+/* ============ PICKER ============ */
+#picker{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;
+  background:linear-gradient(160deg,#eef2ff,#fdf2f8)}
+#picker h2{font-size:24px;font-weight:800;margin-bottom:6px}
+#picker .sub{color:var(--mut);margin-bottom:28px}
+.profile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;max-width:860px;width:100%}
+.pcard{background:#fff;border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;border:2px solid transparent;box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.pcard:hover{transform:translateY(-4px);border-color:var(--brand)}
+.pcard .emo{font-size:44px;display:block;margin-bottom:10px}
+.pcard .pn{font-weight:700;font-size:15px}
+.pcard .pa{font-size:12px;color:var(--mut);margin-top:3px}
+.pcard.child{background:linear-gradient(160deg,#fdf2f8,#fff)}
+.pcard.senior{background:linear-gradient(160deg,#fffbeb,#fff)}
+.pcard.adult{background:linear-gradient(160deg,#eef2ff,#fff)}
+
+/* ============ SHELL ============ */
+#app{display:flex;min-height:100vh}
+.sidebar{width:230px;background:#0f172a;color:#cbd5e1;display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;z-index:50;transition:transform .25s}
+.brand{padding:20px 18px;font-weight:800;font-size:19px;color:#fff;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--brand),#db2777);display:flex;align-items:center;justify-content:center;font-size:18px}
+.nav{flex:1;overflow-y:auto;padding:12px 10px}
+.nav .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:#64748b;padding:14px 10px 6px;font-weight:700}
+.nav button{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:none;background:none;color:#cbd5e1;border-radius:10px;font-size:13.5px;font-weight:600;text-align:left;margin-bottom:2px;transition:background .12s,color .12s}
+.nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav button.on{background:linear-gradient(90deg,rgba(99,102,241,.25),rgba(139,92,246,.15));color:#fff}
+.nav button .ic{width:20px;text-align:center;font-size:15px}
+.side-foot{padding:14px;border-top:1px solid rgba(255,255,255,.08);font-size:11.5px;color:#64748b}
+.main{flex:1;margin-left:230px;display:flex;flex-direction:column;min-width:0}
+.topbar{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 28px;display:flex;align-items:center;gap:14px}
+.topbar .who{font-weight:700;font-size:14px}
+.topbar .who span{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.topbar .sp{flex:1}
+.syncdot{width:10px;height:10px;border-radius:50%;background:var(--ok);display:inline-block}
+.syncdot.pending{background:var(--warn)}
+.syncdot.off{background:var(--bad)}
+.content{padding:26px 28px;max-width:1200px;width:100%;margin:0 auto}
+.page-title{font-size:22px;font-weight:800;margin-bottom:4px}
+.page-sub{color:var(--mut);font-size:13px;margin-bottom:22px}
+
+/* ============ COMPONENTS ============ */
+.grid{display:grid;gap:16px}
+.grid.c2{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.grid.c3{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.grid.c4{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7)}
+.card h3{font-size:14px;font-weight:700;margin-bottom:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.stat{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7);border-top:3px solid var(--brand);position:relative;overflow:hidden}
+.stat .ic{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:10px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-size:17px}
+.stat .lbl{font-size:12px;color:var(--mut);font-weight:600}
+.stat .val{font-size:26px;font-weight:800;margin-top:4px}
+.stat .sub{font-size:11.5px;color:var(--mut);margin-top:2px}
+.row-card{background:var(--card);border-radius:12px;padding:13px 16px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7);display:flex;align-items:center;gap:13px;margin-bottom:9px}
+.row-card .ic{width:38px;height:38px;border-radius:10px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.row-card .tx{flex:1;min-width:0}
+.row-card .tx b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-card .tx span{font-size:11.5px;color:var(--mut)}
+.row-card .amt{font-weight:800;font-size:14px;white-space:nowrap}
+.amt.in{color:var(--ok)}.amt.out{color:var(--bad)}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#f1f5f9;color:var(--mut)}
+.pill.green{background:#dcfce7;color:#166534}.pill.red{background:#fee2e2;color:#991b1b}.pill.amber{background:#fef3c7;color:#92400e}.pill.blue{background:#dbeafe;color:#1e40af}
+.bar{height:8px;background:#eef2ff;border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:6px;transition:width .4s}
+.empty{padding:34px;text-align:center;color:var(--mut);font-size:13.5px;background:var(--card);border-radius:var(--radius);border:1.5px dashed var(--line)}
+.empty .eic{font-size:34px;display:block;margin-bottom:8px}
+.table-wrap{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;border:1px solid rgba(226,232,240,.7)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;text-align:left;padding:11px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:700;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tr:hover td{background:#fafbff}
+.pager{display:flex;align-items:center;gap:8px;padding:12px 14px;justify-content:flex-end}
+.pager button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:12.5px;font-weight:600}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager .pinfo{font-size:12.5px;color:var(--mut);font-weight:600}
+
+/* med & quest */
+.med-big{background:linear-gradient(160deg,#ecfdf5,#fff);border:2px solid #a7f3d0;border-radius:16px;padding:24px;text-align:center;margin-bottom:14px}
+.med-big h3{font-size:20px;color:#065f46;margin-bottom:6px}
+.med-big .take{margin-top:16px;padding:16px 28px;font-size:18px;border-radius:14px}
+.quest{background:var(--card);border-radius:14px;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;border:2px solid transparent;transition:border .15s}
+.quest:hover{border-color:var(--brand)}
+.quest.done{opacity:.65}
+.quest .check{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand);flex-shrink:0}
+.quest.done .check{background:var(--ok);border-color:var(--ok);color:#fff}
+.quest .qt{flex:1}.quest .qt b{font-size:14px;display:block}.quest .qt span{font-size:12px;color:var(--mut)}
+.quest .pts{font-weight:800;color:var(--brand);font-size:14px}
+
+/* modal & toast */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:88vh;overflow-y:auto;padding:26px;box-shadow:0 25px 70px rgba(0,0,0,.3)}
+.modal h2{font-size:18px;font-weight:800;margin-bottom:16px}
+.modal .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal .actions{display:flex;gap:10px;margin-top:18px}
+.toast-root{position:fixed;bottom:22px;right:22px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);border-left:4px solid var(--ok);animation:slidein .25s}
+@keyframes slidein{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.undo-bar{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 20px;border-radius:14px;display:flex;align-items:center;gap:14px;z-index:150;font-size:13.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.undo-bar button{background:var(--bad);border:none;color:#fff;padding:7px 16px;border-radius:8px;font-weight:700}
+.sos-fab{position:fixed;bottom:24px;right:24px;width:60px;height:60px;border-radius:50%;background:var(--bad);color:#fff;border:none;font-size:24px;box-shadow:0 8px 24px rgba(239,68,68,.5);z-index:90}
+.splash{position:fixed;inset:0;background:linear-gradient(135deg,#4f46e5,#db2777);display:flex;align-items:center;justify-content:center;z-index:300;color:#fff;font-size:22px;font-weight:800;flex-direction:column;gap:14px}
+.splash .spin{width:42px;height:42px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.scan-preview{max-width:100%;border-radius:10px;margin:10px 0;border:1px solid var(--line)}
+
+@media(max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:none}
+  .main{margin-left:0}
+  .content{padding:18px 16px}
+  .burger{display:inline-flex!important}
+}
+.dash-grid{display:grid;grid-template-columns:1fr 340px;gap:20px}
+@media(max-width:1000px){.dash-grid{grid-template-columns:1fr}}
+.burger{display:none;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px}
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:45;display:none}
+.overlay.show{display:block}
+</style>
+</head>
+<body>
+
+<div id="splash" class="splash"><div class="spin"></div>KITA</div>
+
+<!-- ============ AUTH ============ -->
+<div id="auth" class="hidden">
+  <button class="lang-btn" onclick="toggleLang()" id="langBtn">EN</button>
+  <div class="auth-card">
+    <h1>KITA</h1>
+    <p class="sub" data-i18n="app.tagline">Satu aplikasi, jaga semua</p>
+    <div class="tabs">
+      <button id="tabLogin" class="on" onclick="authTab('login')" data-i18n="auth.tabLogin">Masuk</button>
+      <button id="tabReg" onclick="authTab('reg')" data-i18n="auth.tabReg">Daftar</button>
+    </div>
+    <div class="field"><label data-i18n="auth.email">Email</label><input id="aEmail" type="email" placeholder="email@keluarga.id"></div>
+    <div class="field"><label data-i18n="auth.pass">Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
+    <div class="field hidden" id="regPhoneWrap"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="0812xxxx"></div>
+    <button class="btn" onclick="doAuth()" data-i18n="auth.next">Lanjut</button>
+    <div class="auth-err" id="authErr"></div>
+  </div>
+</div>
+
+<!-- ============ PROFILE PICKER ============ -->
+<div id="picker" class="hidden">
+  <button class="lang-btn" onclick="toggleLang()" style="background:#fff;border-color:var(--line);color:var(--ink)">EN</button>
+  <h2 data-i18n="picker.title">Siapa yang menggunakan KITA?</h2>
+  <p class="sub" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
+  <div class="profile-grid" id="profileGrid"></div>
+  <button class="btn ghost" style="margin-top:24px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" class="hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo">K</div>KITA</div>
+    <nav class="nav" id="sideNav"></nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div class="overlay" id="overlay" onclick="toggleSidebar(false)"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="burger" onclick="toggleSidebar(true)">☰</button>
+      <div class="who"><span id="whoName"></span><span id="whoMode"></span></div>
+      <div class="sp"></div>
+      <span class="syncdot" id="syncDot" title=""></span>
+      <button class="btn ghost sm" onclick="toggleLang()" id="langBtn2">EN</button>
+      <button class="btn ghost sm" onclick="switchProfile()" data-i18n="app.switch">Ganti</button>
+      <button class="btn ghost sm" onclick="logout()" data-i18n="auth.logout">Keluar</button>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+
+<button class="sos-fab hidden" id="sosFab" onclick="doSos()" title="SOS">🆘</button>
+<div class="toast-root" id="toastRoot"></div>
+<div id="undoRoot"></div>
+<div id="modalRoot"></div>
+
+<script>
+/* ================= STATE & OFFLINE QUEUE ================= */
+const $=id=>document.getElementById(id);
+const api=async(p,o={})=>{try{const r=await fetch(p,o);return r.json()}catch(e){return null}};
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+const S={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+let session=S.get('kita_session',null);
+let profile=S.get('kita_profile',null);
+let DB={};
+let currentTab='home';
+let pendingPinProfile=null;
+let PAGE_TX=1;
+
+/* ================= I18N ================= */
+const I18N={
+id:{
+ 'app.tagline':'Satu aplikasi, jaga semua','app.switch':'Ganti','auth.logout':'Keluar',
+ 'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
+ 'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.email':'Email','auth.pass':'Password','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
+ 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal',
+ 'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar','picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
+ 'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
+ 'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
+ 'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
+ 'sync.pending':' menunggu sinkron','sync.ok':'Semua data aman di server','sync.off':'Offline — data tersimpan lokal','sync.done':'Semua data tersinkron ✓',
+ 'nav.dashboard':'Dashboard','nav.finance':'Keuangan','nav.family':'Keluarga','nav.tools':'Alat','nav.quest':'Quest','nav.points':'Poin','nav.help':'Bantuan','nav.home':'Beranda',
+ 'a.expMonth':'Pengeluaran bln ini','a.income':'Pemasukan','a.net':'Saldo bersih','a.totalTx':'Total transaksi',
+ 'a.quick':'⚡ Aksi Cepat','a.addTx':'＋ Catat Transaksi','a.scan':'📷 Scan Struk','a.scam':'🛡️ Cek Penipuan','a.family':'👨‍👩‍👧 Pantau Keluarga',
+ 'a.lastTx':'💸 Transaksi Terakhir','a.noTx':'Belum ada transaksi','a.tx':'Transaksi',
+ 'a.allTx':'💸 Semua Transaksi','a.billsTitle':'🔁 Tagihan Berulang Terdeteksi','a.add':'＋ Tambah','a.loading':'Memuat…','a.last':'terakhir','a.makeRem':'💡 Buat reminder?',
+ 'a.noPattern':'Tidak ada pola berulang','a.noData':'Tidak ada data','a.all':'Semua',
+ 'a.monitor':'👨‍👩‍👧 Pantauan Keluarga','a.kidLoc':'📍 Lokasi Terbaru Anak','a.noKid':'Belum ada profil anak',
+ 'a.battery':'baterai','a.locUpdated':'lokasi updated','a.from':'dari','a.edit':'Edit','a.del':'Hapus',
+ 'a.quota':'📊 Kuota Scan (Freemium)','a.thisMonth':'/20 bulan ini','a.scansLeft':' scan tersisa','a.quotaOut':'Kuota habis — upgrade untuk unlimited',
+ 'a.exportCsv':'⬇️ Ekspor CSV (pajak/reimburse)','a.scamTitle':'🛡️ Cek Pesan Mencurigakan','a.scamPh':'Tempel pesan WhatsApp di sini…','a.analyze':'Analisis',
+ 'a.reminders':'⏰ Pengingat','a.meds':'💊 Obat Keluarga','a.noRemind':'Tidak ada pengingat','a.noMeds':'Tidak ada obat',
+ 'scam.keywords':'Kata kunci:','scam.warn':'⚠️ Jangan klik link atau transfer apa pun. Konfirmasi langsung ke keluarga.','scam.ok':'✅ Pesan terlihat normal, tetap waspada.',
+ 'scam.pasteFirst':'Tempel pesan dulu',
+ 'c.points':'Poin','c.questsDone':'Quest selesai','c.today':'🗺️ Quest Hari Ini','c.noQuest':'Belum ada quest — minta Ayah/Bunda menambahkan!',
+ 'c.tree':'💡 Pohon Kebaikan','c.treeSub':'Setiap quest = air untuk pohon.','c.treeGrow':'Pohon berkembang! 🌸','c.treeWater':'Siram tiap hari! 💧',
+ 'c.profile':'⭐ Profil & Poin','c.totalPts':'Total poin:','c.weekSched':'📅 Jadwal Minggu Ini','c.noSched':'Belum ada jadwal',
+ 'c.help':'🛠️ Bantuan',
+ 'c.helpBody':'🤖 <b>Tanya Ayah/Bunda</b> kalau ada PR yang sulit ya!<br><br>🆘 Tekan tombol <b style="color:var(--bad)">SOS merah</b> di kanan bawah kalau butuh bantuan darurat.<br><br>🌳 Selesaikan quest untuk menyiram Pohon Kebaikanmu!',
+ 's.medsToday':'💊 Obat Hari Ini','s.left':'Sisa:','s.takenAt':'✅ Sudah diminum','s.takeBtn':'✅ SUDAH MINUM OBAT','s.noMeds':'Tidak ada obat aktif',
+ 's.remind':'⏰ Pengingat','s.daily':'setiap hari','s.noRemind':'Tidak ada pengingat',
+ 's.undoMsg':'✅ Obat dicatat diminum','s.cancelled':'Dibatalkan','s.undo':'BATALKAN',
+ 's.family':'👨‍👩‍👧 Keluarga',
+ 's.familyBody':'📞 Butuh bantuan? Tekan tombol <b style="color:var(--bad)">SOS</b> di pojok kanan bawah.<br><br>👨‍👩‍👧‍👦 Keluarga bisa memantau obat & lokasi kamu dari KITA web mereka.',
+ 'sos.confirm':'Kirim SOS darurat ke keluarga?','sos.note':'Dari KITA Web','sos.sent':'🆘 SOS terkirim ke keluarga',
+ 'tx.expense':'Pengeluaran','tx.income':'Pemasukan','tx.bill':'Tagihan','tx.receipt':'Struk',
+ 'm.type':'Tipe','m.amount':'Nominal (Rp)','m.merchant':'Merchant / Keterangan','m.cat':'Kategori','m.save':'Simpan','m.cancel':'Batal',
+ 'm.date':'Tanggal','m.editTx':'Edit Transaksi','m.delConfirm':'Hapus transaksi ini?',
+ 'm.scan':'📷 Scan Struk','m.photo':'Foto struk (opsional)','m.ocr':'Atau tempel hasil ketikan / paste teks OCR','m.process':'Proses',
+ 'm.saved':'✓ Hasil Scan','m.category':'Kategori:','m.fixAmt':'Koreksi nominal','m.saveTx':'Simpan Transaksi',
+ 'm.photoSaved':'Foto tersimpan','m.needOcr':'Tempel teks hasil OCR dulu (kamera→teks)','m.parseFail':'Gagal parse',
+ 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal','m.updated':'Transaksi diperbarui','m.deleted':'Transaksi dihapus',
+ 'm.scam':'🛡️ Cek Penipuan','m.scamPh':'Tempel pesan mencurigakan di sini…','m.dosage':'Dosis','m.instructions':'Instruksi','m.stock':'Stok',
+ 'delFail':'Gagal menghapus','saveFail':'Gagal menyimpan'
+},
+en:{
+ 'app.tagline':'One app, protects everyone','app.switch':'Switch','auth.logout':'Sign out',
+ 'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
+ 'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.email':'Email','auth.pass':'Password','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
+ 'auth.errReg':'Registration failed','auth.errLogin':'Login failed',
+ 'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out','picker.empty':'No profiles yet. Register first to create one.',
+ 'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
+ 'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
+ 'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
+ 'sync.pending':' waiting to sync','sync.ok':'All data safe on server','sync.off':'Offline — data saved locally','sync.done':'All data synced ✓',
+ 'nav.dashboard':'Dashboard','nav.finance':'Finance','nav.family':'Family','nav.tools':'Tools','nav.quest':'Quest','nav.points':'Points','nav.help':'Help','nav.home':'Home',
+ 'a.expMonth':'Spending this month','a.income':'Income','a.net':'Net balance','a.totalTx':'Total transactions',
+ 'a.quick':'⚡ Quick Actions','a.addTx':'＋ Add Transaction','a.scan':'📷 Scan Receipt','a.scam':'🛡️ Scam Check','a.family':'👨‍👩‍👧 Family Monitor',
+ 'a.lastTx':'💸 Recent Transactions','a.noTx':'No transactions yet','a.tx':'Transaction',
+ 'a.allTx':'💸 All Transactions','a.billsTitle':'🔁 Recurring Bills Detected','a.add':'＋ Add','a.loading':'Loading…','a.last':'last','a.makeRem':'💡 Create reminder?','a.all':'All',
+ 'a.noPattern':'No recurring patterns','a.noData':'No data',
+ 'a.monitor':'👨‍👩‍👧 Family Monitor','a.kidLoc':"📍 Kids' Latest Location",'a.noKid':'No child profiles yet',
+ 'a.battery':'battery','a.locUpdated':'location updated','a.from':'from','a.edit':'Edit','a.del':'Delete',
+ 'a.quota':'📊 Scan Quota (Freemium)','a.thisMonth':'/20 this month','a.scansLeft':' scans left','a.quotaOut':'Quota exhausted — upgrade for unlimited',
+ 'a.exportCsv':'⬇️ Export CSV (tax/reimburse)','a.scamTitle':'🛡️ Suspicious Message Check','a.scamPh':'Paste WhatsApp message here…','a.analyze':'Analyze',
+ 'a.reminders':'⏰ Reminders','a.meds':'💊 Family Meds','a.noRemind':'No reminders','a.noMeds':'No medication',
+ 'scam.keywords':'Keywords:','scam.warn':'⚠️ Do not click links or transfer anything. Confirm directly with family.','scam.ok':'✅ Message looks normal, stay alert.',
+ 'scam.pasteFirst':'Paste a message first',
+ 'c.points':'Points','c.questsDone':'Quests done','c.today':"🗺️ Today's Quests",'c.noQuest':'No quests yet — ask Mom/Dad to add some!',
+ 'c.tree':'💡 Kindness Tree','c.treeSub':'Every quest = water for the tree.','c.treeGrow':'The tree is growing! 🌸','c.treeWater':'Water it daily! 💧',
+ 'c.profile':'⭐ Profile & Points','c.totalPts':'Total points:','c.weekSched':"📅 This Week's Schedule",'c.noSched':'No schedule yet',
+ 'c.help':'🛠️ Help',
+ 'c.helpBody':'🤖 <b>Ask Mom/Dad</b> if homework is tough!<br><br>🆘 Press the <b style="color:var(--bad)">red SOS</b> button at bottom right if you need urgent help.<br><br>🌳 Finish quests to water your Kindness Tree!',
+ 's.medsToday':"💊 Today's Medicine",'s.left':'Left:','s.takenAt':'✅ Taken at','s.takeBtn':'✅ TAKEN MY MEDS','s.noMeds':'No active medication',
+ 's.remind':'⏰ Reminders','s.daily':'every day','s.noRemind':'No reminders',
+ 's.undoMsg':'✅ Medication logged','s.cancelled':'Cancelled','s.undo':'UNDO',
+ 's.family':'👨‍👩‍👧 Family',
+ 's.familyBody':'📞 Need help? Press the <b style="color:var(--bad)">SOS</b> button at the bottom right.<br><br>👨‍👩‍👧‍👦 Your family can monitor your meds & location from their KITA web.',
+ 'sos.confirm':'Send emergency SOS to family?','sos.note':'From KITA Web','sos.sent':'🆘 SOS sent to family',
+ 'tx.expense':'Expense','tx.income':'Income','tx.bill':'Bill','tx.receipt':'Receipt',
+ 'm.type':'Type','m.amount':'Amount (Rp)','m.merchant':'Merchant / Note','m.cat':'Category','m.save':'Save','m.cancel':'Cancel',
+ 'm.date':'Date','m.editTx':'Edit Transaction','m.delConfirm':'Delete this transaction?',
+ 'm.scan':'📷 Scan Receipt','m.photo':'Receipt photo (optional)','m.ocr':'Or paste OCR text','m.process':'Process',
+ 'm.saved':'✓ Scan Result','m.category':'Category:','m.fixAmt':'Correct amount','m.saveTx':'Save Transaction',
+ 'm.photoSaved':'Photo saved','m.needOcr':'Paste OCR text first (camera→text)','m.parseFail':'Parse failed',
+ 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount','m.updated':'Transaction updated','m.deleted':'Transaction deleted',
+ 'm.scam':'🛡️ Scam Check','m.scamPh':'Paste suspicious message here…','m.dosage':'Dosage','m.instructions':'Instructions','m.stock':'Stock',
+ 'delFail':'Failed to delete','saveFail':'Failed to save'
+}};
+let LANG=localStorage.getItem('kita_lang')||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en');
+function t(k){const d=I18N[LANG]||{};return d[k]!==undefined?d[k]:(I18N.id[k]!==undefined?I18N.id[k]:k)}
+function applyI18n(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+  document.querySelectorAll('[data-i18n-html]').forEach(e=>e.innerHTML=t(e.dataset.i18nHtml));
+  const lb=$('langBtn');if(lb)lb.textContent=LANG==='id'?'EN':'ID';
+  const lb2=$('langBtn2');if(lb2)lb2.textContent=LANG==='id'?'EN':'ID';
+}
+function toggleLang(){LANG=LANG==='id'?'en':'id';localStorage.setItem('kita_lang',LANG);applyI18n();if(profile){buildNav();render()}}
+
+function queue(){return S.get('kita_queue',[])}
+function saveQueue(q){S.set('kita_queue',q)}
+function enqueue(rec){const q=queue();q.push({...rec,_queuedAt:Date.now()});saveQueue(q);updateSyncDot();}
+function updateSyncDot(){
+  const d=$('syncDot');if(!d)return;
+  const pending=queue().length;
+  d.className='syncdot'+(navigator.onLine?(pending?' pending':''):' off');
+  d.title=navigator.onLine?(pending?pending+t('sync.pending'):t('sync.ok')):t('sync.off');
+}
+async function syncNow(){
+  if(!navigator.onLine)return;
+  const q=queue();if(!q.length){updateSyncDot();return}
+  const creates=q.filter(r=>r.op!=='update'&&r.op!=='delete');
+  const updates=q.filter(r=>r.op==='update');
+  const deletes=q.filter(r=>r.op==='delete');
+  if(creates.length){
+    const records=creates.map(r=>({table:r.table,client_id:r.client_id,data:r.data}));
+    const res=await post('/api/sync/push',{records});
+    if(res&&res.ok){
+      const okIds=new Set((res.results||[]).filter(x=>!x.error).map(x=>x.client_id));
+      saveQueue(q.filter(r=>!(r.op!=='update'&&r.op!=='delete'&&okIds.has(r.client_id))).concat(updates,deletes));
+    }
+  }
+  for(const u of updates){
+    const res=await api('/api/crud/'+u.table+'/'+u.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u.data)});
+    if(res&&res.ok!==false)saveQueue(queue().filter(r=>r!==u));
+  }
+  for(const d of deletes){
+    const res=await api('/api/crud/'+d.table+'/'+d.id,{method:'DELETE'});
+    if(res&&res.ok!==false)saveQueue(queue().filter(r=>r!==d));
+  }
+  updateSyncDot();if(queue().length===0)toast(t('sync.done'));
+}
+window.addEventListener('online',()=>{updateSyncDot();syncNow()});
+window.addEventListener('offline',updateSyncDot);
+
+/* ================= AUTH & PROFILE ================= */
+let authMode='login';
+function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');}
+async function doAuth(){
+  $('authErr').textContent='';
+  const email=$('aEmail').value.trim(),pass=$('aPass').value,phone=$('aPhone').value;
+  if(authMode==='reg'){
+    const r=await post('/api/register',{email,password:pass,phone});
+    if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
+    else $('authErr').textContent=r.error||t('auth.errReg');
+  }else{
+    const r=await post('/api/login',{email,password:pass});
+    if(r.ok){session={user_id:r.user_id,email};S.set('kita_session',session);showPicker();}
+    else $('authErr').textContent=r.error||t('auth.errLogin');
+  }
+}
+async function showPicker(){
+  $('auth').classList.add('hidden');$('picker').classList.remove('hidden');
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  $('profileGrid').innerHTML=profiles.map(p=>{
+    const g=p.age_group||'adult';
+    const emo=g==='child'?'🧒':g==='senior'?'👵':'💼';
+    const label=t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));
+    const nm=(p.profile_name||label).replace(/'/g,'');
+    return `<div class="pcard ${g==='child'?'child':g==='senior'?'senior':'adult'}" onclick="pickProfile(${p.id},'${nm}','${g}',${p.pin_security?'true':'false'})">
+      <span class="emo">${emo}</span><div class="pn">${p.profile_name||label}</div><div class="pa">Mode ${label}</div></div>`;
+  }).join('')||'<p class="sub">'+t('picker.empty')+'</p>';
+}
+function pickProfile(id,name,group,hasPin){
+  pendingPinProfile={id,name,age_group:group};
+  if(hasPin){openModal(`<h2>${t('pin.title')}</h2><p class="sub" style="margin-bottom:14px">${t('pin.sub')}</p>
+    <div class="field"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter')submitPin()"></div>
+    <div class="auth-err" id="pinErr"></div>
+    <div class="actions"><button class="btn" onclick="submitPin()">${t('pin.open')}</button></div>`);setTimeout(()=>$('pinInput')?.focus(),50);}
+  else enterApp({id,name,age_group:group});
+}
+async function submitPin(){
+  const pin=$('pinInput').value;if(pin.length<4){$('pinErr').textContent=t('pin.err4');return}
+  const r=await post('/api/profile/pin',{profile_id:pendingPinProfile.id,pin});
+  if(r.ok){closeModal();enterApp(pendingPinProfile);pendingPinProfile=null;}
+  else $('pinErr').textContent=r.error||t('pin.wrong');
+}
+function enterApp(p){
+  profile=p;S.set('kita_profile',p);
+  document.body.className='';
+  $('picker').classList.add('hidden');$('app').classList.remove('hidden');
+  $('whoName').textContent=p.name;
+  $('whoMode').textContent=p.age_group==='senior'?t('mode.eyang'):p.age_group==='child'?t('mode.junior'):t('mode.pro');
+  if(p.age_group==='senior')$('sosFab').classList.remove('hidden');else $('sosFab').classList.add('hidden');
+  buildNav();loadData();updateSyncDot();syncNow();
+}
+function switchProfile(){S.set('kita_profile',null);location.reload()}
+function logout(){S.set('kita_session',null);S.set('kita_profile',null);location.reload()}
+
+/* ================= NAV ================= */
+const NAV={
+  adult:[['dashboard','📊','nav.dashboard'],['finance','💸','nav.finance'],['family','👨‍👩‍👧','nav.family'],['tools','🛠️','nav.tools']],
+  child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['help','❓','nav.help']],
+  senior:[['home','🏠','nav.home'],['family','👨‍👩‍👧','nav.family']]
+};
+function buildNav(){
+  const tabs=NAV[profile.age_group]||NAV.adult;
+  $('sideNav').innerHTML=tabs.map(tb=>`<button class="${tb[0]===currentTab?'on':''}" onclick="go('${tb[0]}')"><span class="ic">${tb[1]}</span>${t(tb[2])}</button>`).join('');
+  $('sideFoot').textContent=profile.age_group==='senior'?t('mode.eyang'):profile.age_group==='child'?t('mode.junior'):t('mode.pro');
+}
+function go(t){currentTab=t;buildNav();render();toggleSidebar(false)}
+function toggleSidebar(open){$('sidebar').classList.toggle('open',open);$('overlay').classList.toggle('show',open)}
+
+/* ================= DATA ================= */
+async function loadData(){
+  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles]=await Promise.all([
+    api('/api/crud/transactions'),api('/api/crud/medications'),api('/api/crud/medication_logs'),
+    api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
+    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles')]);
+  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[]};
+  render();
+}
+const fmt=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
+const esc=s=>String(s??'').replace(/</g,'&lt;');
+const escJs=s=>String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+const isTmp=r=>String(r.id||'').startsWith('tmp-');
+const myTx=()=>DB.transactions.filter(t=>t.user_id===session.user_id);
+const monthStr=()=>new Date().toISOString().slice(0,7);
+const txTypePill=ty=>'<span class="pill '+(ty==='income'?'green':ty==='bill'?'amber':'blue')+'">'+esc(ty)+'</span>';
+
+/* ================= RENDER: ADULT ================= */
+function render(){
+  if(!profile)return;
+  const v=$('view');v.innerHTML='';
+  if(profile.age_group==='adult'){
+    if(currentTab==='dashboard')renderAdDash();
+    else if(currentTab==='finance')renderAdFin();
+    else if(currentTab==='family')renderAdFamily();
+    else renderAdTools();
+  }else if(profile.age_group==='child'){
+    if(currentTab==='quest')renderChild();
+    else if(currentTab==='points')renderChildProfile();
+    else renderChildTools();
+  }else{
+    if(currentTab==='home')renderSeniorHome();
+    else renderSeniorFamily();
+  }
+  applyI18n();
+}
+function renderAdDash(){
+  const tx=myTx(),month=monthStr();
+  const exp=tx.filter(t=>(t.transaction_date||'').startsWith(month)&&t.transaction_type!=='income').reduce((a,t)=>a+Number(t.amount||0),0);
+  const inc=tx.filter(t=>t.transaction_type==='income'&&(t.transaction_date||'').startsWith(month)).reduce((a,t)=>a+Number(t.amount||0),0);
+  const pending=DB.medication_logs.filter(l=>l.status==='pending').length;
+  const activeRem=DB.reminders.filter(r=>r.is_active!==false).length;
+  $('view').innerHTML=`
+    <div class="grid c4" style="margin-bottom:22px">
+      <div class="stat"><div class="ic">💸</div><div class="lbl">${t('a.expMonth')}</div><div class="val" style="color:var(--bad)">${fmt(exp)}</div></div>
+      <div class="stat"><div class="ic">📈</div><div class="lbl">${t('a.income')}</div><div class="val" style="color:var(--ok)">${fmt(inc)}</div></div>
+      <div class="stat"><div class="ic">🧾</div><div class="lbl">${t('a.net')}</div><div class="val">${fmt(inc-exp)}</div></div>
+      <div class="stat"><div class="ic">🧮</div><div class="lbl">${t('a.totalTx')}</div><div class="val">${tx.length}</div></div>
+    </div>
+    <div class="dash-grid">
+      <div>
+        <div class="card"><h3>${t('a.quick')}</h3>
+          <div class="grid c2">
+            <button class="btn" onclick="openTxModal()">${t('a.addTx')}</button>
+            <button class="btn ghost" onclick="openScan()">${t('a.scan')}</button>
+            <button class="btn ghost" onclick="openScam()">${t('a.scam')}</button>
+            <button class="btn ghost" onclick="go('family')">${t('a.family')}</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px"><h3>${t('a.lastTx')}</h3>
+          ${tx.slice(0,8).map(r=>rowTx(r,true)).join('')||'<div class="empty"><span class="eic">🧾</span>'+t('a.noTx')+'</div>'}
+        </div>
+      </div>
+      <div>
+        <div class="card"><h3>${t('a.reminders')}</h3>
+          ${DB.reminders.filter(r=>r.is_active!==false).slice(0,6).map(r=>`<div class="row-card" style="margin-bottom:7px"><div class="ic">⏰</div><div class="tx"><b>${esc(r.title)}</b><span>${esc((r.reminder_time||'').slice(0,5))}</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noRemind')+'</div>'}
+        </div>
+        <div class="card" style="margin-top:16px"><h3>${t('a.meds')}</h3>
+          ${DB.medications.filter(m=>m.is_active!==false).slice(0,6).map(m=>`<div class="row-card" style="margin-bottom:7px"><div class="ic">💊</div><div class="tx"><b>${esc(m.medication_name)}</b><span>${t('s.left')} ${m.remaining_stock??'?'} ${t('m.stock').toLowerCase()}</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noMeds')+'</div>'}
+          ${pending?`<div class="pill amber" style="margin-top:8px">${pending} ${t('a.loading').toLowerCase()}</div>`:''}
+        </div>
+      </div>
+    </div>`;
+}
+function rowTx(r,compact){
+  const inc=r.transaction_type==='income';
+  return `<div class="row-card">
+    <div class="ic">${inc?'📈':'🧾'}</div>
+    <div class="tx"><b>${esc(r.merchant_name||r.category||t('a.tx'))}</b>
+      <span>${esc((r.transaction_date||'').slice(0,10))} • ${txTypePill(r.transaction_type)}</span></div>
+    <div class="amt ${inc?'in':'out'}">${inc?'+':'−'}${fmt(r.amount)}</div>
+    ${compact||isTmp(r)?'':`<button class="btn ghost sm" onclick="openTxModal(${r.id})">${t('a.edit')}</button>
+    <button class="btn ghost sm" style="color:var(--bad)" onclick="delTx(${r.id})">${t('a.del')}</button>`}
+  </div>`;
+}
+function delTx(id){
+  if(!confirm(t('m.delConfirm')))return;
+  const row=DB.transactions.find(r=>r.id===id);
+  if(!row)return;
+  // optimistic remove
+  DB.transactions=DB.transactions.filter(r=>r.id!==id);
+  render();
+  if(navigator.onLine){api('/api/crud/transactions/'+id,{method:'DELETE'}).then(res=>{if(!res||res.ok===false)toast(t('delFail')||'Gagal',true);loadData()})}
+  else{enqueue({op:'delete',table:'transactions',id});toast(t('sync.off'))}
+}
+function renderAdFin(){
+  const tx=myTx();
+  const types=['','expense','income','bill','receipt'];
+  let list=tx;
+  if(FIN_FILTER)list=tx.filter(t=>t.transaction_type===FIN_FILTER);
+  const per=10,pages=Math.max(1,Math.ceil(list.length/per));
+  if(PAGE_TX>pages)PAGE_TX=pages;
+  const slice=list.slice((PAGE_TX-1)*per,PAGE_TX*per);
+  $('view').innerHTML=`
+    <div class="page-title">${t('a.allTx')}</div><div class="page-sub">${list.length} ${t('a.tx').toLowerCase()}</div>
+    <div class="card" style="margin-bottom:16px"><div class="grid c4" style="align-items:end">
+      <div class="field" style="margin:0"><label>${t('m.type')}</label><select id="finFilter" onchange="FIN_FILTER=this.value;PAGE_TX=1;renderAdFin()">
+        ${types.map(x=>`<option value="${x}"${FIN_FILTER===x?' selected':''}>${x?t('tx.'+x):t('a.all')}</option>`).join('')}</select></div>
+      <div></div><div></div>
+      <button class="btn" onclick="openTxModal()">${t('a.addTx')}</button>
+    </div></div>
+    <div class="table-wrap"><table><thead><tr><th>${t('m.date')}</th><th>${t('m.merchant')}</th><th>${t('m.cat')}</th><th>${t('m.type')}</th><th style="text-align:right">${t('m.amount')}</th><th></th></tr></thead><tbody>
+    ${slice.map(r=>`<tr>
+      <td>${esc((r.transaction_date||'').slice(0,10))}</td>
+      <td><b>${esc(r.merchant_name||'—')}</b><div style="font-size:11px;color:var(--mut)">${esc((r.description||'').slice(0,50))}</div></td>
+      <td>${esc(r.category||'—')}</td><td>${txTypePill(r.transaction_type)}</td>
+      <td style="text-align:right;font-weight:800" class="${r.transaction_type==='income'?'amt in':'amt out'}">${fmt(r.amount)}</td>
+      <td style="white-space:nowrap">${isTmp(r)?'':`<button class="btn ghost sm" onclick="openTxModal(${r.id})">${t('a.edit')}</button>
+      <button class="btn ghost sm" style="color:var(--bad)" onclick="delTx(${r.id})">${t('a.del')}</button>`}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty" style="border:none">${t('a.noTx')}</div></td></tr>`}
+    </tbody></table>
+    <div class="pager">
+      <button onclick="PAGE_TX=Math.max(1,PAGE_TX-1);renderAdFin()" ${PAGE_TX<=1?'disabled':''}>←</button>
+      <span class="pinfo">${PAGE_TX} / ${pages}</span>
+      <button onclick="PAGE_TX=Math.min(${pages},PAGE_TX+1);renderAdFin()" ${PAGE_TX>=pages?'disabled':''}>→</button>
+    </div></div>
+    <div class="card" style="margin-top:20px"><h3>${t('a.billsTitle')}</h3><div id="billsBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>`;
+  api('/api/bills/detect?user_id='+session.user_id).then(b=>{
+    const bb=$('billsBox');if(!bb)return;
+    bb.innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences||1}x • ${t('a.last')} ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill amber">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+t('a.makeRem')+'</div>':''}</div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noPattern')+'</div>';
+  });
+}
+let FIN_FILTER='';
+function renderAdFamily(){
+  $('view').innerHTML=`<div class="page-title">${t('a.monitor')}</div><div class="page-sub">${t('picker.sub')}</div>
+    <div id="famBox"><div class="empty"><span class="eic">⏳</span>${t('a.loading')}</div></div>
+    <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>`;
+  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
+  let html='';
+  childProfiles.forEach(p=>{
+    api('/api/summary/child?profile_id='+p.id).then(sm=>{
+      const loc=DB.user_locations.filter(l=>l.profile_id===p.id).sort((a,b)=>(b.captured_at||'').localeCompare(a.captured_at||''))[0];
+      const zone=loc&&DB.safe_zones.find(z=>z.profile_id===p.id);
+      let dist='';
+      if(loc&&zone&&loc.latitude&&zone.latitude){
+        const R=6371000,dLa=(zone.latitude-loc.latitude)*Math.PI/180,dLo=(zone.longitude-loc.longitude)*Math.PI/180;
+        const h=Math.sin(dLa/2)**2+Math.cos(loc.latitude*Math.PI/180)*Math.cos(zone.latitude*Math.PI/180)*Math.sin(dLo/2)**2;
+        dist=Math.round(2*R*Math.asin(Math.sqrt(h)))+'m '+t('a.from')+' '+zone.zone_name;
+      }
+      html+=`<div class="row-card"><div class="ic">🧒</div><div class="tx"><b>${esc(p.profile_name)}</b>
+        <span>Task ${sm?.schedule_done||0}/${sm?.schedule_total||0} • Poin ${sm?.points||0} • Obat ${sm?.meds_taken||0}/${sm?.meds_total||0}</span>
+        ${loc?`<span style="font-size:11px">📍 ${dist||t('a.locUpdated')} • ${t('a.battery')} ${loc.battery_level??'?'}%</span>`:''}</div></div>`;
+      const fb=$('famBox');if(fb)fb.innerHTML=html||'<div class="empty">'+t('a.noData')+'</div>';
+    });
+  });
+  if(!childProfiles.length)$('famBox').innerHTML='<div class="empty"><span class="eic">🧒</span>'+t('a.noKid')+'</div>';
+  const childLocs=DB.user_locations.filter(l=>childProfiles.some(p=>p.id===l.profile_id)).slice(0,8);
+  $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</b><span>${esc((l.captured_at||'').slice(0,16))} • ${t('a.battery')} ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>';
+}
+function renderAdTools(){
+  api('/api/usage?user_id='+session.user_id).then(u=>{
+    u=u||{};const pct=Math.min(100,(u.scans_this_month||0)/20*100);
+    $('view').innerHTML=`
+    <div class="page-title">${t('nav.tools')}</div><div class="page-sub">${t('a.quota')}</div>
+    <div class="grid c2">
+      <div class="card"><h3>${t('a.quota')}</h3>
+        <div style="font-size:30px;font-weight:800">${u.scans_this_month||0}<span style="font-size:14px;color:var(--mut);font-weight:500">${t('a.thisMonth')}</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+        <p style="margin-top:10px;font-size:13px;color:var(--mut)">${u.remaining>0?u.remaining+t('a.scansLeft'):t('a.quotaOut')}</p>
+        <button class="btn ghost sm" style="margin-top:12px" onclick="exportCsv()">${t('a.exportCsv')}</button>
+      </div>
+      <div class="card"><h3>${t('a.scan')}</h3>
+        <div class="field"><input type="file" id="dashScanFile" accept="image/*" onchange="dashScanPreview(this)"></div>
+        <div id="dashScanPrev"></div>
+        <div class="field"><textarea id="dashScanText" rows="3" data-i18n-ph="m.ocr" placeholder="Tempel teks OCR di sini…"></textarea></div>
+        <button class="btn" onclick="dashDoScan()">${t('m.process')}</button>
+      </div>
+      <div class="card"><h3>${t('a.scamTitle')}</h3>
+        <div class="field"><textarea id="dashScam" rows="4" data-i18n-ph="a.scamPh" placeholder="Tempel pesan WhatsApp di sini…"></textarea></div>
+        <button class="btn" onclick="dashCheckScam()">${t('a.analyze')}</button><div id="dashScamRes" style="margin-top:10px"></div>
+      </div>
+      <div class="card"><h3>${t('m.scam')}</h3>
+        <p style="font-size:13px;color:var(--mut);line-height:1.6">${t('scam.warn')}</p>
+      </div>
+    </div>`;
+  });
+}
+function exportCsv(){window.open('/api/export/finance?user_id='+session.user_id,'_blank')}
+async function dashCheckScam(){
+  const text=$('dashScam').value.trim();if(!text)return toast(t('scam.pasteFirst'),true);
+  const r=await post('/api/scam/check',{text});if(!r)return;
+  const c=r.score>=75?'var(--bad)':r.score>=50?'var(--warn)':'var(--ok)';
+  $('dashScamRes').innerHTML=`<div class="row-card" style="border-left:4px solid ${c}"><div class="tx"><b style="color:${c}">${r.score}% — ${esc(r.verdict)}</b><span>${t('scam.keywords')} ${(r.matched||[]).join(', ')||'—'}</span></div></div>`;
+}
+function dashScanPreview(inp){const f=inp.files[0];if(f)$('dashScanPrev').innerHTML=`<img class="scan-preview" src="${URL.createObjectURL(f)}">`;window._dashScanFile=f}
+async function dashDoScan(){
+  const text=$('dashScanText').value.trim();
+  if(window._dashScanFile){const up=await fetch('/api/upload?name='+encodeURIComponent(window._dashScanFile.name),{method:'POST',body:window._dashScanFile});const u=await up.json();if(u&&u.ok)toast(t('m.photoSaved'));}
+  if(!text){toast(t('m.needOcr'),true);return}
+  const r=await post('/api/ocr/parse',{text});if(!r||!r.ok){toast(t('m.parseFail'),true);return}
+  openTxModal(null,{amount:r.amount,merchant_name:r.merchant_name,category:r.category==='Lainnya'?null:r.category,raw_ocr_text:text});
+}
+
+/* ================= TRANSACTION MODAL ================= */
+function openTxModal(id,prefill){
+  const row=id?DB.transactions.find(r=>r.id===id):null;
+  const p=prefill||{};
+  const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',...p};
+  openModal(`<h2>${row?t('m.editTx'):t('a.addTx')}</h2>
+    <div class="field"><label>${t('m.type')}</label><select id="txType">${['expense','income','bill','receipt'].map(x=>`<option value="${x}"${d.transaction_type===x?' selected':''}>${t('tx.'+x)}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('m.amount')}</label><input id="txAmt" type="number" value="${d.amount??''}" placeholder="150000"></div>
+    <div class="field"><label>${t('m.merchant')}</label><input id="txMerch" value="${esc(d.merchant_name||'')}" placeholder="Indomaret, Gaji, PLN…"></div>
+    <div class="field"><label>${t('m.cat')}</label><input id="txCat" value="${esc(d.category||'')}" placeholder="Makanan, Transport, …"></div>
+    <div class="field"><label>${t('m.date')}</label><input id="txDate" type="date" value="${esc(String(d.transaction_date||'').slice(0,10))}"></div>
+    <div class="field"><label>Description</label><input id="txDesc" value="${esc(d.description||'')}"></div>
+    <div class="actions"><button class="btn" onclick="saveTx(${id||'null'})">${t('m.save')}</button>
+    <button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function saveTx(id){
+  const amt=Number($('txAmt').value);if(!amt){toast(t('m.fillAmt'),true);return}
+  const data={
+    user_id:session.user_id,transaction_type:$('txType').value,amount:amt,
+    merchant_name:$('txMerch').value||null,category:$('txCat').value||null,
+    transaction_date:$('txDate').value?$('txDate').value+' 00:00:00':new Date().toISOString().slice(0,19).replace('T',' '),
+    description:$('txDesc').value||null};
+  if(id){
+    // edit: update langsung + optimistic
+    const row=DB.transactions.find(r=>r.id===id);if(row)Object.assign(row,data);
+    closeModal();render();
+    const res=await api('/api/crud/transactions/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(res&&res.ok!==false){toast(t('m.updated'));loadData()}else toast(t('saveFail')||'Gagal',true);
+  }else{
+    const rec={table:'transactions',client_id:'tx-'+Date.now(),data};
+    enqueue(rec);DB.transactions.push({id:'tmp-'+Date.now(),...data});
+    closeModal();render();syncNow();toast(t('m.txSaved'));
+  }
+}
+
+/* ================= SCAN & SCAM MODALS ================= */
+function openScan(){
+  openModal(`<h2>${t('m.scan')}</h2>
+    <div class="field"><label>${t('m.photo')}</label><input type="file" id="scanFile" accept="image/*" onchange="scanPreview(this)"></div>
+    <div id="scanPrev"></div>
+    <div class="field"><label>${t('m.ocr')}</label><textarea id="scanText" rows="4" placeholder="SUPER INDIKASI… TOTAL 145.000…"></textarea></div>
+    <div class="actions"><button class="btn" onclick="doScan()">${t('m.process')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function scanPreview(inp){const f=inp.files[0];if(f)$('scanPrev').innerHTML=`<img class="scan-preview" src="${URL.createObjectURL(f)}">`;window._scanFile=f}
+async function doScan(){
+  const text=$('scanText').value.trim();
+  if(window._scanFile){const up=await fetch('/api/upload?name='+encodeURIComponent(window._scanFile.name),{method:'POST',body:window._scanFile});const u=await up.json();if(u&&u.ok)toast(t('m.photoSaved'));}
+  if(!text){toast(t('m.needOcr'),true);return}
+  const r=await post('/api/ocr/parse',{text});if(!r||!r.ok){toast(t('m.parseFail'),true);return}
+  closeModal();
+  openModal(`<h2>${t('m.saved')}</h2>
+    <div class="row-card"><div class="ic">🧾</div><div class="tx"><b>${esc(r.merchant_name||'-')}</b><span>${t('m.category')} ${esc(r.category)} • ${fmt(r.amount)}</span></div></div>
+    <div class="field" style="margin-top:14px"><label>${t('m.fixAmt')}</label><input id="scanAmt" type="number" value="${r.amount||''}"></div>
+    <div class="actions"><button class="btn" onclick="saveScan('${escJs(r.merchant_name||'')}','${escJs(r.category||'')}','${escJs(text)}')">${t('m.saveTx')}</button>
+    <button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function saveScan(merch,cat,rawText){
+  const amt=Number($('scanAmt').value)||0;
+  const data={user_id:session.user_id,transaction_type:cat==='Pemasukan'?'income':'expense',amount:amt,
+    merchant_name:merch||null,category:cat==='Lainnya'?null:cat,
+    transaction_date:new Date().toISOString().slice(0,19).replace('T',' '),raw_ocr_text:rawText||null};
+  enqueue({table:'transactions',client_id:'tx-'+Date.now(),data});
+  DB.transactions.push({id:'tmp-'+Date.now(),...data});
+  closeModal();render();syncNow();toast(t('m.receiptSaved'));
+}
+function openScam(){
+  openModal(`<h2>${t('m.scam')}</h2>
+    <div class="field"><textarea id="scamIn" rows="5" data-i18n-ph="m.scamPh" placeholder="Tempel pesan mencurigakan di sini…"></textarea></div>
+    <div class="actions"><button class="btn" onclick="runScam()">${t('a.analyze')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>
+    <div id="scamOut" style="margin-top:12px"></div>`);
+}
+async function runScam(){
+  const text=$('scamIn').value.trim();if(!text)return;
+  const r=await post('/api/scam/check',{text});if(!r)return;
+  const c=r.score>=75?'var(--bad)':r.score>=50?'var(--warn)':'var(--ok)';
+  $('scamOut').innerHTML=`<div class="row-card" style="border-left:5px solid ${c}"><div class="tx"><b style="font-size:17px;color:${c}">${r.score}% — ${esc(r.verdict)}</b><span>${t('scam.keywords')} ${(r.matched||[]).join(', ')||'—'}</span></div></div>
+    <p style="margin-top:10px;font-size:13px;color:var(--mut)">${r.score>=50?t('scam.warn'):t('scam.ok')}</p>`;
+}
+
+/* ================= CHILD ================= */
+function renderChild(){
+  const quests=[
+    ...DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>({id:s.id,table:'child_schedules',title:s.activity_name,sub:`${s.day_of_week||''} ${s.start_time||''}-${s.end_time||''}`,done:!!s.is_completed,pts:50})),
+    ...DB.todo_tasks.filter(t=>t.profile_id===profile.id).map(t=>({id:t.id,table:'todo_tasks',title:t.task_title,sub:t.category||'',done:!!t.is_completed,pts:50}))
+  ];
+  const done=quests.filter(q=>q.done).length,pts=done*50;
+  $('view').innerHTML=`
+    <div class="page-title">${t('c.today')}</div><div class="page-sub">${done}/${quests.length} ${t('c.questsDone').toLowerCase()} • <b style="color:var(--brand)">${pts} ${t('c.points').toLowerCase()}</b></div>
+    ${quests.map(q=>`<div class="quest ${q.done?'done':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
+      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`).join('')||'<div class="empty"><span class="eic">🗺️</span>'+t('c.noQuest')+'</div>'}
+    <div class="card" style="margin-top:20px;text-align:center"><div style="font-size:52px">🌳</div><p style="color:var(--mut);margin-top:8px">${t('c.treeSub')} ${pts>=200?t('c.treeGrow'):t('c.treeWater')}</p></div>`;
+}
+async function toggleQuest(table,id,done){
+  const q=queue().find(r=>r.op==='update'&&r.table===table&&r.id===id);
+  if(q){q.data.is_completed=done;saveQueue(queue());render();return}
+  enqueue({op:'update',table,id,data:{is_completed:done},client_id:'upd-'+table+'-'+id});
+  const arr=table==='child_schedules'?DB.child_schedules:DB.todo_tasks;
+  const row=arr.find(r=>r.id===id);if(row)row.is_completed=done;
+  render();syncNow();
+}
+function renderChildProfile(){
+  const pts=DB.child_schedules.filter(s=>s.profile_id===profile.id&&s.is_completed).length*50+DB.todo_tasks.filter(t=>t.profile_id===profile.id&&t.is_completed).length*50;
+  $('view').innerHTML=`<div class="page-title">${t('c.profile')}</div>
+    <div class="card" style="text-align:center;max-width:420px;margin:0 auto 20px"><div style="font-size:64px">🏆</div>
+    <h2 style="font-size:22px">${esc(profile.name)}</h2><p style="color:var(--mut);margin-top:6px">${t('c.totalPts')} <b style="color:var(--brand);font-size:20px">${pts}</b></p></div>
+    <div class="page-title" style="font-size:17px">${t('c.weekSched')}</div>
+    ${DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>`<div class="row-card"><div class="ic">📅</div><div class="tx"><b>${esc(s.activity_name)}</b><span>${s.day_of_week} ${s.start_time||''}-${s.end_time||''}</span></div>${s.is_completed?'<span class="pill green">✓</span>':''}</div>`).join('')||'<div class="empty">'+t('c.noSched')+'</div>'}`;
+}
+function renderChildTools(){
+  $('view').innerHTML=`<div class="page-title">${t('c.help')}</div>
+    <div class="card" style="max-width:560px"><p style="font-size:15px;line-height:1.8">${t('c.helpBody')}</p></div>`;
+}
+
+/* ================= SENIOR ================= */
+function renderSeniorHome(){
+  const meds=DB.medications.filter(m=>m.profile_id===profile.id&&m.is_active!==false);
+  const today=new Date().toISOString().slice(0,10);
+  const todayMeds=DB.medication_logs.filter(l=>l.profile_id===profile.id&&(l.scheduled_time||'').startsWith(today));
+  $('view').innerHTML=`
+    <div class="page-title">${t('s.medsToday')}</div><div class="page-sub">${esc(profile.name)}</div>
+    <div style="max-width:560px">
+    ${meds.map(m=>{
+      const log=todayMeds.find(l=>l.medication_id===m.id&&l.status==='taken');
+      return `<div class="med-big"><h3>💊 ${esc(m.medication_name)}</h3>
+        <p>${esc(m.dosage_instructions||'')}</p>
+        <p style="margin-top:8px;font-size:15px">${t('s.left')} <b>${m.remaining_stock??'?'} ${t('m.stock').toLowerCase()}</b></p>
+        ${log?`<div style="margin-top:14px;font-size:22px;color:var(--ok)">✅ ${t('s.takenAt')} ${esc((log.taken_time||'').slice(11,16))}</div>`
+              :`<button class="btn take" onclick="markMed(${m.id})">${t('s.takeBtn')}</button>`}
+      </div>`;
+    }).join('')||'<div class="empty"><span class="eic">💊</span>'+t('s.noMeds')+'</div>'}
+    <div class="page-title" style="font-size:17px;margin-top:10px">${t('s.remind')}</div>
+    ${DB.reminders.filter(r=>r.profile_id===profile.id&&r.is_active!==false).map(r=>`<div class="row-card"><div class="ic">⏰</div><div class="tx"><b>${esc(r.title)}</b><span>${esc((r.reminder_time||'').slice(0,5))} ${t('s.daily')}</span></div></div>`).join('')||'<div class="empty" style="padding:16px">'+t('s.noRemind')+'</div>'}
+    </div>`;
+}
+function markMed(medId){
+  const m=DB.medications.find(x=>x.id===medId);if(!m)return;
+  const now=new Date().toISOString();
+  const rec={table:'medication_logs',client_id:'med-'+medId+'-'+Date.now(),data:{medication_id:medId,profile_id:profile.id,scheduled_time:now,taken_time:now,status:'taken'}};
+  enqueue(rec);
+  DB.medication_logs.push({id:'tmp-'+Date.now(),client_id:rec.client_id,...rec.data});
+  showUndo(t('s.undoMsg'),async()=>{
+    const q=queue();const idx=q.findIndex(r=>r.client_id===rec.client_id);
+    if(idx>=0){q.splice(idx,1);saveQueue(q);DB.medication_logs=DB.medication_logs.filter(l=>l.client_id!==rec.client_id);}
+    renderSeniorHome();toast(t('s.cancelled'));syncNow();
+  });
+  renderSeniorHome();
+}
+function renderSeniorFamily(){
+  $('view').innerHTML=`<div class="page-title">${t('s.family')}</div>
+    <div class="card" style="max-width:560px"><p style="font-size:17px;line-height:1.8">${t('s.familyBody')}</p></div>`;
+}
+
+/* ================= SOS / MODAL / TOAST / UNDO ================= */
+async function doSos(){
+  if(!confirm(t('sos.confirm')))return;
+  const pos=await new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),()=>res({})):{lat:null,lon:null});
+  const r=await post('/api/sos',{profile_id:profile.id,...pos,note:t('sos.note')});
+  if(r&&r.ok&&r.whatsapp_url)window.open(r.whatsapp_url,'_blank');
+  toast(t('sos.sent'));
+}
+function toast(msg,err){
+  const el=document.createElement('div');el.className='toast';
+  el.style.borderLeftColor=err?'var(--bad)':'var(--ok)';el.textContent=msg;
+  $('toastRoot').appendChild(el);setTimeout(()=>el.remove(),3500);
+}
+function showUndo(msg,fn){
+  $('undoRoot').innerHTML=`<div class="undo-bar"><span>↩️ ${msg}</span><span id="undoCount">5</span><button onclick="undoAction()">${t('s.undo')}</button></div>`;
+  window._undoFn=fn;let c=5;const iv=setInterval(()=>{c--;const e=$('undoCount');if(e)e.textContent=c;if(c<=0){clearInterval(iv);$('undoRoot').innerHTML='';window._undoFn=null}},1000);
+}
+function undoAction(){if(window._undoFn){window._undoFn();window._undoFn=null;$('undoRoot').innerHTML=''}}
+function openModal(html){$('modalRoot').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`}
+function closeModal(){$('modalRoot').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ================= BOOT ================= */
+(async()=>{
+  applyI18n();
+  if(session){
+    DB._profiles=(await api('/api/crud/user_profiles')||[]);
+    if(profile){
+      document.body.className='';
+      $('splash').classList.add('hidden');$('app').classList.remove('hidden');
+      $('whoName').textContent=profile.name;
+      $('whoMode').textContent=profile.age_group==='senior'?t('mode.eyang'):profile.age_group==='child'?t('mode.junior'):t('mode.pro');
+      if(profile.age_group==='senior')$('sosFab').classList.remove('hidden');
+      buildNav();loadData();updateSyncDot();syncNow();
+    }else{
+      $('splash').classList.add('hidden');showPicker();
+    }
+  }else{
+    setTimeout(()=>{$('splash').classList.add('hidden');$('auth').classList.remove('hidden')},900);
+  }
+  setInterval(syncNow,60000);
+})();
+</script>
+</body>
+</html>

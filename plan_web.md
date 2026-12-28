@@ -93,12 +93,12 @@ user_locations, safe_zones), `/api/profile/pin`, `/api/sos`, `/api/scam/check`,
 
 ## 6. Checklist implementasi
 
-- [ ] `plan_web.md` (file ini)
-- [ ] Refactor `main.rs`: `api_router()` + listener kedua di 8070
-- [ ] `web/index.html`: layout shell (sidebar + topbar + views)
-- [ ] Auth & profile picker + PIN
-- [ ] Mode dewasa: dashboard, transaksi CRUD, scan, scam, bills, family, tools
-- [ ] Mode anak: quest, poin, profil, bantuan
-- [ ] Mode lansia: meds + undo, reminders, SOS
-- [ ] i18n ID/EN + offline queue + sync indicator
-- [ ] Build, restart, verifikasi `curl :8070` + smoke test endpoint
+- [x] `plan_web.md` (file ini)
+- [x] Refactor `main.rs`: `api_router()` + listener kedua di 8070
+- [x] `web/index.html`: layout shell (sidebar + topbar + views)
+- [x] Auth & profile picker + PIN
+- [x] Mode dewasa: dashboard, transaksi CRUD, scan, scam, bills, family, tools
+- [x] Mode anak: quest, poin, profil, bantuan
+- [x] Mode lansia: meds + undo, reminders, SOS
+- [x] i18n ID/EN + offline queue + sync indicator
+- [x] Build, restart, verifikasi `curl :8070` + smoke test endpoint

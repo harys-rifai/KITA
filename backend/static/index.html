@@ -742,8 +742,8 @@ function fieldType(c, ctype, sampleVal, isObj, dvals){
   if (/^(smallint|integer|bigint)$/.test(ctype)) return 'int';
   if (/numeric|decimal|real|double/.test(ctype)) return 'num';
   if (ctype === 'date') return 'date';
+  if (/^timestamp/.test(ctype)) return 'dt';   // cek timestamp DULU — "timestamp" diawali "time"
   if (/^time/.test(ctype)) return 'time';
-  if (/^timestamp/.test(ctype)) return 'dt';
   if (dvals && dvals.length) return 'select';
   if (/e-?mail/.test(c)) return 'email';
   if (/url|link|website/.test(c)) return 'url';

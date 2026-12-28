@@ -184,7 +184,8 @@ tr:hover td{background:#fafbff}
   <h2 data-i18n="picker.title">Siapa yang menggunakan KITA?</h2>
   <p class="sub" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
   <div class="profile-grid" id="profileGrid"></div>
-  <button class="btn ghost" style="margin-top:24px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
+  <button class="btn ghost" style="margin-top:18px" onclick="createProfile()" data-i18n="np.add">＋ Tambah Profil</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
 </div>
 
 <!-- ============ APP SHELL ============ -->
@@ -233,8 +234,9 @@ id:{
  'app.tagline':'Satu aplikasi, jaga semua','app.switch':'Ganti','auth.logout':'Keluar',
  'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.email':'Email','auth.pass':'Password','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
- 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal',
+ 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar','picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
+ 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil dibuat',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
  'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
@@ -277,8 +279,9 @@ en:{
  'app.tagline':'One app, protects everyone','app.switch':'Switch','auth.logout':'Sign out',
  'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.email':'Email','auth.pass':'Password','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
- 'auth.errReg':'Registration failed','auth.errLogin':'Login failed',
+ 'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out','picker.empty':'No profiles yet. Register first to create one.',
+ 'np.add':'＋ Add Profile','np.title':'New Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile created',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
  'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
@@ -371,6 +374,8 @@ function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('ta
 async function doAuth(){
   $('authErr').textContent='';
   const email=$('aEmail').value.trim(),pass=$('aPass').value,phone=$('aPhone').value;
+  if(!email||!pass){$('authErr').textContent=t('auth.errFill');return}
+  if(authMode==='reg'&&pass.length<4){$('authErr').textContent=t('auth.errShort');return}
   if(authMode==='reg'){
     const r=await post('/api/register',{email,password:pass,phone});
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
@@ -396,10 +401,26 @@ async function showPicker(){
 function pickProfile(id,name,group,hasPin){
   pendingPinProfile={id,name,age_group:group};
   if(hasPin){openModal(`<h2>${t('pin.title')}</h2><p class="sub" style="margin-bottom:14px">${t('pin.sub')}</p>
-    <div class="field"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter')submitPin()"></div>
+    <div class="field"><input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" onkeydown="if(event.key==='Enter')submitPin()"></div>
     <div class="auth-err" id="pinErr"></div>
     <div class="actions"><button class="btn" onclick="submitPin()">${t('pin.open')}</button></div>`);setTimeout(()=>$('pinInput')?.focus(),50);}
   else enterApp({id,name,age_group:group});
+}
+function createProfile(){
+  openModal(`<h2>${t('np.title')}</h2>
+    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100"></div>
+    <div class="field"><label>${t('np.mode')}</label><select id="npGroup"><option value="adult">${t('grp.adult')}</option><option value="child">${t('grp.child')}</option><option value="senior">${t('grp.senior')}</option></select></div>
+    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4"></div>
+    <div class="actions"><button class="btn" onclick="saveProfile()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function saveProfile(){
+  const name=$('npName').value.trim();if(!name){toast(t('np.nameReq'),true);return}
+  const pin=$('npPin').value;
+  const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
+  if(pin)data.pin_security=pin.slice(0,4);
+  const r=await post('/api/crud/user_profiles',data);
+  if(r&&r.ok!==false){closeModal();DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('np.done'));}
+  else toast(t('saveFail'),true);
 }
 async function submitPin(){
   const pin=$('pinInput').value;if(pin.length<4){$('pinErr').textContent=t('pin.err4');return}
@@ -645,7 +666,7 @@ function openTxModal(id,prefill){
     <div class="field"><label>${t('m.amount')}</label><input id="txAmt" type="number" value="${d.amount??''}" placeholder="150000"></div>
     <div class="field"><label>${t('m.merchant')}</label><input id="txMerch" value="${esc(d.merchant_name||'')}" placeholder="Indomaret, Gaji, PLN…"></div>
     <div class="field"><label>${t('m.cat')}</label><input id="txCat" value="${esc(d.category||'')}" placeholder="Makanan, Transport, …"></div>
-    <div class="field"><label>${t('m.date')}</label><input id="txDate" type="date" value="${esc(String(d.transaction_date||'').slice(0,10))}"></div>
+    <div class="field"><label>${t('m.date')}</label><input id="txDate" type="datetime-local" step="60" value="${esc(String(d.transaction_date||'').replace(' ','T').slice(0,16))}"></div>
     <div class="field"><label>Description</label><input id="txDesc" value="${esc(d.description||'')}"></div>
     <div class="actions"><button class="btn" onclick="saveTx(${id||'null'})">${t('m.save')}</button>
     <button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
@@ -655,7 +676,7 @@ async function saveTx(id){
   const data={
     user_id:session.user_id,transaction_type:$('txType').value,amount:amt,
     merchant_name:$('txMerch').value||null,category:$('txCat').value||null,
-    transaction_date:$('txDate').value?$('txDate').value+' 00:00:00':new Date().toISOString().slice(0,19).replace('T',' '),
+    transaction_date:$('txDate').value?$('txDate').value.replace('T',' ')+':00':new Date().toISOString().slice(0,19).replace('T',' '),
     description:$('txDesc').value||null};
   if(id){
     // edit: update langsung + optimistic

@@ -377,6 +377,12 @@ async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, 
         Ok(r) => {
             // log the registration as a login event
             let _ = sqlx::query!("INSERT INTO master.login_history (user_id, ip_address, connection_type, status) VALUES ($1,'0.0.0.0','Register','success')", r.id).execute(&s.pool).await;
+            // auto-buat profil default supaya user langsung bisa masuk (bisa dioverride via body)
+            let pname = body.get("profile_name").and_then(|v| v.as_str()).map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .unwrap_or_else(|| email.split('@').next().unwrap_or("User").to_string());
+            let agroup = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("adult");
+            let _ = sqlx::query!("INSERT INTO master.user_profiles (user_id, profile_name, age_group) VALUES ($1,$2,$3)", r.id, pname, agroup).execute(&s.pool).await;
             Json(serde_json::json!({"ok":true,"id":r.id,"token":"demo"}))
         }
         Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),

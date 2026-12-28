@@ -137,7 +137,8 @@ body.mode-senior .mini b{font-size:30px}
   <h1 style="margin-bottom:4px" data-i18n="picker.title">Siapa yang menggunakan KITA?</h1>
   <p class="sub" style="margin-bottom:22px" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
   <div class="picker-grid" id="profileGrid"></div>
-  <button class="btn ghost small" style="margin-top:20px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
+  <button class="btn ghost small" style="margin-top:14px" onclick="createProfile()" data-i18n="np.add">＋ Tambah Profil</button>
+  <button class="btn ghost small" style="margin-top:10px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
 </div>
 
 <!-- PIN MODAL -->
@@ -185,8 +186,9 @@ id:{
  'app.tagline':'Satu aplikasi, jaga semua','app.switch':'Ganti',
  'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
- 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal',
+ 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar',
+ 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil dibuat','saveFail':'Gagal menyimpan',
  'picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
@@ -227,8 +229,9 @@ en:{
  'app.tagline':'One app, protects everyone','app.switch':'Switch',
  'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
- 'auth.errReg':'Registration failed','auth.errLogin':'Login failed',
+ 'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out',
+ 'np.add':'＋ Add Profile','np.title':'New Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile created','saveFail':'Failed to save',
  'picker.empty':'No profiles yet. Register first to create one.',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
@@ -316,6 +319,8 @@ function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('ta
 async function doAuth(){
   $('authErr').textContent='';
   const email=$('aEmail').value.trim(),pass=$('aPass').value,phone=$('aPhone').value;
+  if(!email||!pass){$('authErr').textContent=t('auth.errFill');return}
+  if(authMode==='reg'&&pass.length<4){$('authErr').textContent=t('auth.errShort');return}
   if(authMode==='reg'){
     const r=await post('/api/register',{email,password:pass,phone});
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
@@ -349,6 +354,22 @@ async function submitPin(){
   else $('pinErr').textContent=r.error||t('pin.wrong');
 }
 $('pinInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')submitPin()});
+function createProfile(){
+  openModal(`<h2 style="margin-bottom:14px">${t('np.title')}</h2>
+    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100"></div>
+    <div class="field"><label>${t('np.mode')}</label><select id="npGroup"><option value="adult">${t('grp.adult')}</option><option value="child">${t('grp.child')}</option><option value="senior">${t('grp.senior')}</option></select></div>
+    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4"></div>
+    <button class="btn" onclick="saveProfile()">${t('m.save')}</button>`);
+}
+async function saveProfile(){
+  const name=$('npName').value.trim();if(!name)return toast(t('np.nameReq'),true);
+  const pin=$('npPin').value;
+  const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
+  if(pin)data.pin_security=pin.slice(0,4);
+  const r=await post('/api/crud/user_profiles',data);
+  if(r&&r.ok!==false){closeModal();showPicker();toast(t('np.done'));}
+  else toast(t('saveFail'),true);
+}
 function enterApp(p){
   profile=p;S.set('kita_profile',p);
   document.body.className=p.age_group==='senior'?'mode-senior':p.age_group==='child'?'mode-child':'';

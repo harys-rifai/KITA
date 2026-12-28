@@ -100,6 +100,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 .amt.in{color:var(--ok)}.amt.out{color:var(--bad)}
 .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#f1f5f9;color:var(--mut)}
 .pill.green{background:#dcfce7;color:#166534}.pill.red{background:#fee2e2;color:#991b1b}.pill.amber{background:#fef3c7;color:#92400e}.pill.blue{background:#dbeafe;color:#1e40af}
+/* org-chart family tree */
+.ftree{overflow-x:auto;padding:8px 0}
+.tn{position:relative;display:inline-block;padding:20px 10px 0;text-align:center}
+.tn::before,.tn::after{content:'';position:absolute;top:0;right:50%;width:50%;height:20px;border-top:2px solid var(--line)}
+.tn::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tn:only-child::before,.tn:only-child::after{display:none}
+.tn:only-child{padding-top:0}
+.tn:first-child::before,.tn:last-child::after{border:0 none}
+.tn:last-child::before{border-right:2px solid var(--line);border-radius:0 10px 0 0}
+.tn:first-child::after{border-radius:10px 0 0 0}
+.tn.root::before,.tn.root::after{display:none}
+.tkids{display:flex;justify-content:center;padding-top:20px;position:relative}
+.tkids::before{content:'';position:absolute;top:0;left:50%;width:0;height:20px;border-left:2px solid var(--line)}
+.tcard{display:inline-flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:var(--shadow);min-width:170px;text-align:left}
+.tcard.root{border-color:var(--brand);background:linear-gradient(135deg,#eef2ff,#fff)}
+.tcard .tic{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tcard .ttx{min-width:0}.tcard .ttx b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.tcard .ttx span{font-size:11px;color:var(--mut);display:block}
+.tfin{font-size:11px;font-weight:700}.tfin.pos{color:var(--ok)}.tfin.neg{color:var(--bad)}
 .bar{height:8px;background:#eef2ff;border-radius:6px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:6px;transition:width .4s}
 .empty{padding:34px;text-align:center;color:var(--mut);font-size:13.5px;background:var(--card);border-radius:var(--radius);border:1.5px dashed var(--line)}
@@ -253,7 +272,7 @@ id:{
  'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan',
  'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?',
  'm.close':'Tutup','serverDown':'Server tidak merespons',
- 'fam.manage':'Kelola Anggota','fam.hint':'Orang tua membuat tugas, jadwal & obat untuk tiap profil.','fam.task':'Tugas','fam.sched':'Jadwal','fam.med':'Obat','fam.remind':'Reminder','fam.rules':'Aturan',
+ 'fam.manage':'Kelola Anggota','fam.hint':'Orang tua membuat tugas, jadwal & obat untuk tiap profil.','fam.task':'Tugas','fam.sched':'Jadwal','fam.med':'Obat','fam.remind':'Reminder','fam.rules':'Aturan','fam.parentTask':'Task induk (opsional)',
  'fam.taskTitle':'Judul tugas','fam.taskDesc':'Deskripsi','fam.cat':'Kategori','fam.prio':'Prioritas','fam.due':'Jatuh tempo',
  'fam.for':'Untuk profil','fam.actName':'Nama kegiatan','fam.day':'Hari','fam.from':'Mulai','fam.to':'Selesai','fam.actType':'Tipe','fam.notes':'Catatan',
  'fam.medName':'Nama obat','fam.dosage':'Dosis / instruksi','fam.schedTimes':'Jam minum (mis. 08:00,20:00)','fam.repeat':'Pengulangan','fam.stock':'Stok',
@@ -318,7 +337,7 @@ en:{
  'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved',
  'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?',
  'm.close':'Close','serverDown':'Server not responding',
- 'fam.manage':'Manage Members','fam.hint':'Parent creates tasks, schedules & meds for each profile.','fam.task':'Task','fam.sched':'Schedule','fam.med':'Med','fam.remind':'Reminder','fam.rules':'Rules',
+ 'fam.manage':'Manage Members','fam.hint':'Parent creates tasks, schedules & meds for each profile.','fam.task':'Task','fam.sched':'Schedule','fam.med':'Med','fam.remind':'Reminder','fam.rules':'Rules','fam.parentTask':'Parent task (optional)',
  'fam.taskTitle':'Task title','fam.taskDesc':'Description','fam.cat':'Category','fam.prio':'Priority','fam.due':'Due',
  'fam.for':'For profile','fam.actName':'Activity name','fam.day':'Day','fam.from':'Start','fam.to':'End','fam.actType':'Type','fam.notes':'Notes',
  'fam.medName':'Medicine name','fam.dosage':'Dosage / instructions','fam.schedTimes':'Times (e.g. 08:00,20:00)','fam.repeat':'Repeat','fam.stock':'Stock',
@@ -444,7 +463,7 @@ async function doAuth(){
 }
 async function showPicker(){
   $('auth').classList.add('hidden');$('picker').classList.remove('hidden');
-  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(isMyProfile);
   DB._profiles=profiles;
   $('profileGrid').innerHTML=profiles.map(p=>{
     const g=p.age_group||'adult';
@@ -526,7 +545,7 @@ async function editProfileById(id){
 }
 async function manageProfiles(){
   if(!adultOnly()){toast(t('pm.adultOnly'),true);return}
-  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(isMyProfile);
   const members=((await api('/api/family/members?user_id='+session.user_id))||{}).members||[];
   const mname=id=>{const m=members.find(x=>x.id===id);return m?(m.username||m.email||('#'+id)):''};
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
@@ -643,11 +662,12 @@ function toggleSidebar(open){$('sidebar').classList.toggle('open',open);$('overl
 
 /* ================= DATA ================= */
 async function loadData(){
-  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,plans]=await Promise.all([
+  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,plans,members]=await Promise.all([
     api('/api/crud/transactions'),api('/api/crud/medications'),api('/api/crud/medication_logs'),
     api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
-    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles'),api('/api/crud/finance_plans')]);
-  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],finance_plans:plans||[]};
+    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles'),api('/api/crud/finance_plans'),
+    api('/api/family/members?user_id='+session.user_id)]);
+  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],finance_plans:plans||[],_members:(members&&members.members)||[]};
   if(profile){const full=DB._profiles.find(x=>x.id===profile.id);if(full)profile={...profile,settings:full.settings||{}};}
   render();
 }
@@ -656,6 +676,13 @@ const esc=s=>String(s??'').replace(/</g,'&lt;');
 const escJs=s=>String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 const isTmp=r=>String(r.id||'').startsWith('tmp-');
 const myTx=()=>DB.transactions.filter(t=>t.user_id===session.user_id);
+// profil "milik" user login: user_id=akun sendiri ATAU linked_user_id=akun sendiri (member login)
+const isMyProfile=p=>p&&(p.user_id===session.user_id||p.linked_user_id===session.user_id);
+const myProfiles=()=>(DB._profiles||[]).filter(isMyProfile);
+// profil dalam satu pohon keluarga (self + semua keturunan)
+const famUserIds=()=>{const s=new Set([session.user_id]);(DB._members||[]).forEach(m=>s.add(m.id));return s};
+const isFamilyProfile=p=>{if(!p)return false;const s=famUserIds();return s.has(p.user_id)||s.has(p.linked_user_id)};
+const famProfiles=()=>(DB._profiles||[]).filter(isFamilyProfile);
 const monthStr=()=>new Date().toISOString().slice(0,7);
 const txTypePill=ty=>'<span class="pill '+(ty==='income'?'green':ty==='bill'?'amber':'blue')+'">'+esc(ty)+'</span>';
 
@@ -762,7 +789,7 @@ function renderAdFin(){
   const per=10,pages=Math.max(1,Math.ceil(list.length/per));
   if(PAGE_TX>pages)PAGE_TX=pages;
   const slice=list.slice((PAGE_TX-1)*per,PAGE_TX*per);
-  const profOpts=`<option value="">${t('a.all')}</option><option value="__null">${t('fin.account')}</option>`+(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}"${FIN_PROF===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
+  const profOpts=`<option value="">${t('a.all')}</option><option value="__null">${t('fin.account')}</option>`+(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}"${FIN_PROF===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
   $('view').innerHTML=`
     <div class="page-title">${t('a.allTx')}</div><div class="page-sub">${list.length} ${t('a.tx').toLowerCase()}</div>
     <div id="finSummary"><div class="empty" style="padding:18px">${t('a.loading')}</div></div>
@@ -822,7 +849,7 @@ function loadFinSummary(){
 }
 function openPlanModal(){
   openModal(`<h2>${t('fin.planNew')}</h2>
-    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}">${esc(p.profile_name||('#'+p.id))}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}">${esc(p.profile_name||('#'+p.id))}</option>`).join('')}</select></div>
     <div class="field"><label>${t('fin.planCat')} *</label><input id="plCat" list="plCatDl" placeholder="Makanan, Transport, Tabungan…"><datalist id="plCatDl">${[...new Set(DB.transactions.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div class="grid c2">
       <div class="field"><label>${t('fin.planAmt')} *</label><input id="plAmt" type="number" placeholder="500000"></div>
@@ -848,7 +875,7 @@ async function delPlan(id){
   else toast(t('delFail'),true);
 }
 function renderAdFamily(){
-  const fams=(DB._profiles||[]).filter(p=>p.user_id===session.user_id);
+  const fams=(DB._profiles||[]).filter(isFamilyProfile);
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
   const acts=[['task','📝','fam.task'],['schedule','📅','fam.sched'],['med','💊','fam.med'],['remind','⏰','fam.remind'],['rules','⚙️','fam.rules']];
   $('view').innerHTML=`<div class="page-title">${t('a.monitor')}</div><div class="page-sub">${t('picker.sub')}</div>
@@ -876,7 +903,7 @@ function renderAdFamily(){
         <div class="tx"><b>${esc(p.name)}</b><span>${p.count} tx</span></div>
         <div style="text-align:right;font-size:12px"><div style="color:var(--ok)">+${fmt(p.income)}</div><div style="color:var(--bad)">−${fmt(p.expense)}</div><b>${fmt(p.balance)}</b></div></div>`).join('')}`;
   });
-  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
+  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&isFamilyProfile(p));
   let html='';
   childProfiles.forEach(p=>{
     api('/api/summary/child?profile_id='+p.id).then(sm=>{
@@ -899,15 +926,25 @@ function renderAdFamily(){
   const childLocs=DB.user_locations.filter(l=>childProfiles.some(p=>p.id===l.profile_id)).slice(0,8);
   $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</b><span>${esc((l.captured_at||'').slice(0,16))} • ${t('a.battery')} ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>';
 }
-/* ---- family tree (multi-generasi) ---- */
+/* ---- family tree topology + finance per node ---- */
 function genLabel(d){return t('gen.d'+(d>=4?'4':d))}
 async function loadTree(){
   const b=$('treeBox');if(!b)return;
-  const r=await api('/api/family/members?user_id='+session.user_id);const ms=(r&&r.members)||[];
-  const roleEmoji=ro=>ro==='senior'?'👴':ro==='adult'?'🧑':'🧒';
-  b.innerHTML=`<div class="row-card"><div class="ic">🏠</div><div class="tx"><b>${esc(session.username||session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span></div></div>`
-    +ms.map(m=>`<div class="row-card" style="margin-left:${Math.min(m.depth||1,4)*14}px"><div class="ic">${roleEmoji(m.member_role)}</div>
-      <div class="tx"><b>${esc(m.username||m.email||('user '+m.id))}</b><span>${genLabel(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span></div></div>`).join('')
+  const [r,ft]=await Promise.all([api('/api/family/members?user_id='+session.user_id),api('/api/family/finance_tree?user_id='+session.user_id)]);
+  const ms=(r&&r.members)||[];
+  const fin={};((ft&&ft.nodes)||[]).forEach(n=>fin[n.user_id]=n);
+  const byParent={};ms.forEach(m=>{const k=m.parent_user_id||session.user_id;(byParent[k]=byParent[k]||[]).push(m)});
+  const finHtml=f=>f?`<span class="tfin ${f.balance>=0?'pos':'neg'}">+${fmt(f.income)} / −${fmt(f.expense)}</span>`:'';
+  const node=m=>{const f=fin[m.id]||{};const kids=byParent[m.id]||[];
+    return `<div class="tn"><div class="tcard"><div class="tic">${m.member_role==='senior'?'👴':m.member_role==='adult'?'🧑':'🧒'}</div>
+      <div class="ttx"><b>${esc(m.username||m.email||('user '+m.id))}</b>
+      <span>${genLabel(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span>${finHtml(f)}</div></div>
+      ${kids.length?`<div class="tkids">${kids.map(node).join('')}</div>`:''}</div>`};
+  const rootKids=byParent[session.user_id]||[];
+  const rf=fin[session.user_id]||{};
+  b.innerHTML=`<div class="ftree"><div class="tn root"><div class="tcard root"><div class="tic">🏠</div>
+    <div class="ttx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span>${finHtml(rf)}</div></div>
+    ${rootKids.length?`<div class="tkids">${rootKids.map(node).join('')}</div>`:''}</div></div>`
     ||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>';
 }
 /* ---- family overview & events ---- */
@@ -932,7 +969,7 @@ function evRow(e){
     <button class="btn ghost sm" onclick="delEvent(${e.id})" style="color:var(--bad)">${t('ev.del')}</button></div>`;
 }
 async function loadEvents(){
-  const evs=((await api('/api/crud/family_events'))||[]).filter(e=>e.user_id===session.user_id).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
+  const evs=((await api('/api/crud/family_events'))||[]).filter(e=>e.user_id===session.user_id||(e.participant_profile_ids||[]).includes(profile&&profile.id)).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
   const b=$('evBox');if(!b)return;
   const today=new Date().toISOString().slice(0,10);
   const up=evs.filter(e=>(e.event_date||'')>=today&&e.status!=='batal');
@@ -941,7 +978,7 @@ async function loadEvents(){
 }
 async function eventFormById(id){const e=await api('/api/crud/family_events/'+id);if(e)eventForm(e);}
 function eventForm(e){
-  const fams=(DB._profiles||[]).filter(p=>p.user_id===session.user_id);
+  const fams=(DB._profiles||[]).filter(isFamilyProfile);
   const parts=Array.isArray(e&&e.participant_profile_ids)?e.participant_profile_ids:[];
   const partBoxes=fams.map(p=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px"><input type="checkbox" class="evPart" value="${p.id}"${parts.includes(p.id)?' checked':''}> ${esc(p.profile_name||('#'+p.id))}</label>`).join('');
   const d=e||{};
@@ -992,7 +1029,7 @@ const FAM_FORMS={
     ['repeat_days','text','fam.repeat',['ALL','EVERYDAY','WEEKDAYS','MON,TUE,WED,THU,FRI']]]},
 };
 function famProfileOpts(sel){
-  return (DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>
+  return (DB._profiles||[]).filter(isFamilyProfile).map(p=>
     `<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.profile_name||('#'+p.id))} — ${t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult'))}</option>`).join('');
 }
 function famForm(kind,pid){
@@ -1005,9 +1042,10 @@ function famForm(kind,pid){
     else inp=`<input id="ff_${name}" type="${ty==='dt'?'datetime-local':ty==='time'?'time':ty==='number'?'number':'text'}">`;
     return `<div class="field"><label>${t(key)}${name==='task_title'||name==='medication_name'||name==='title'||name==='reminder_time'||name==='activity_name'?' *':''}</label>${inp}</div>`;
   }).join('');
+  const parentSel=kind==='task'?`<div class="field"><label>${t('fam.parentTask')}</label><select id="ff_parent_task_id"><option value="">—</option>${(DB.todo_tasks||[]).map(tk=>`<option value="${tk.id}">#${tk.profile_id||'?'} ${esc(tk.task_title||'')}</option>`).join('')}</select></div>`:'';
   openModal(`<h2>${t(f.title)}</h2>
     <div class="field"><label>${t('fam.for')}</label><select id="ff_profile_id">${famProfileOpts(pid)}</select></div>
-    ${fields}
+    ${parentSel}${fields}
     <div class="actions"><button class="btn" onclick="saveFamForm('${kind}')">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
 async function saveFamForm(kind){
@@ -1018,6 +1056,7 @@ async function saveFamForm(kind){
     if(name==='due_date')v=v.replace('T',' ')+':00';
     data[name]=v;
   }
+  const pt=$('ff_parent_task_id');if(pt&&pt.value)data.parent_task_id=Number(pt.value);
   const r=await post('/api/crud/'+f.table,data);
   if(r&&(r.ok||r.ok===undefined)){closeModal();loadData();toast(t('np.done'));}
   else toast(t('saveFail'),true);
@@ -1096,7 +1135,7 @@ function openTxModal(id,prefill){
   const row=id?DB.transactions.find(r=>r.id===id):null;
   const p=prefill||{};
   const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',profile_id:profile&&profile.age_group!=='adult'?profile.id:null,...p};
-  const profOpts=`<option value="">${t('fin.account')}</option>`+(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}"${d.profile_id===p.id?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
+  const profOpts=`<option value="">${t('fin.account')}</option>`+(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}"${d.profile_id===p.id?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
   openModal(`<h2>${row?t('m.editTx'):t('a.addTx')}</h2>
     <div class="field"><label>${t('m.type')}</label><select id="txType">${['expense','income','bill','receipt'].map(x=>`<option value="${x}"${d.transaction_type===x?' selected':''}>${t('tx.'+x)}</option>`).join('')}</select></div>
     <div class="field"><label>${t('fin.for')}</label><select id="txProfile">${profOpts}</select></div>
@@ -1175,15 +1214,19 @@ async function runScam(){
 
 /* ================= CHILD ================= */
 function renderChild(){
+  const tasks=DB.todo_tasks.filter(t=>t.profile_id===profile.id);
+  const parents=tasks.filter(t=>!t.parent_task_id), subs=tasks.filter(t=>t.parent_task_id);
+  const subMap={};subs.forEach(s=>{(subMap[s.parent_task_id]=subMap[s.parent_task_id]||[]).push(s)});
+  const qItem=(q,indent)=>`<div class="quest ${q.done?'done':''}" style="${indent?'margin-left:26px':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
+      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${indent?'↳ ':''}${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`;
   const quests=[
     ...DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>({id:s.id,table:'child_schedules',title:s.activity_name,sub:`${s.day_of_week||''} ${s.start_time||''}-${s.end_time||''}`,done:!!s.is_completed,pts:50})),
-    ...DB.todo_tasks.filter(t=>t.profile_id===profile.id).map(t=>({id:t.id,table:'todo_tasks',title:t.task_title,sub:t.category||'',done:!!t.is_completed,pts:50}))
+    ...parents.map(t=>({id:t.id,table:'todo_tasks',title:t.task_title,sub:t.category||'',done:!!t.is_completed,pts:50}))
   ];
-  const done=quests.filter(q=>q.done).length,pts=done*50;
+  const done=quests.filter(q=>q.done).length+(subs.filter(s=>s.is_completed).length),pts=done*50;
   $('view').innerHTML=`
     <div class="page-title">${t('c.today')}</div><div class="page-sub">${done}/${quests.length} ${t('c.questsDone').toLowerCase()} • <b style="color:var(--brand)">${pts} ${t('c.points').toLowerCase()}</b></div>
-    ${quests.map(q=>`<div class="quest ${q.done?'done':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
-      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`).join('')||'<div class="empty"><span class="eic">🗺️</span>'+t('c.noQuest')+'</div>'}
+    ${quests.map(q=>qItem(q,false)+(subMap[q.id]||[]).map(s=>qItem({id:s.id,table:'todo_tasks',title:s.task_title,sub:s.category||'',done:!!s.is_completed,pts:50},true)).join('')).join('')||'<div class="empty"><span class="eic">🗺️</span>'+t('c.noQuest')+'</div>'}
     <div class="card" style="margin-top:20px;text-align:center"><div style="font-size:52px">🌳</div><p style="color:var(--mut);margin-top:8px">${t('c.treeSub')} ${pts>=200?t('c.treeGrow'):t('c.treeWater')}</p></div>`;
 }
 async function toggleQuest(table,id,done){

@@ -93,6 +93,7 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/family/members", get(family_members))
         .route("/api/family/link", axum::routing::post(family_link))
         .route("/api/family/overview", get(family_overview))
+        .route("/api/family/finance_tree", get(family_finance_tree))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -865,6 +866,27 @@ async fn family_user_ids(pool: &sqlx::PgPool, root: i32) -> Vec<i32> {
         "WITH RECURSIVE t AS (SELECT id FROM master.users WHERE id=$1 \
          UNION ALL SELECT u.id FROM master.users u JOIN t ON u.parent_user_id=t.id) SELECT id FROM t")
         .bind(root).fetch_all(pool).await.unwrap_or_else(|_| vec![root])
+}
+
+// GET /api/family/finance_tree?user_id= — arus kas per node anggota keluarga bulan ini.
+// Node = users row; mencakup tx level-akun node tsb + tx semua profil yang dikelolanya.
+async fn family_finance_tree(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let uids = family_user_ids(&s.pool, uid).await;
+    let rows = sqlx::query_as::<_, (i32,f64,f64,i64)>(
+        "SELECT u.id,
+           COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type='income'),0)::float8,
+           COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type<>'income'),0)::float8,
+           COUNT(t.id)::bigint
+         FROM master.users u
+         LEFT JOIN user_data.transactions t ON t.transaction_date >= date_trunc('month', now())
+           AND ((t.user_id=u.id AND t.profile_id IS NULL)
+                OR t.profile_id IN (SELECT id FROM master.user_profiles p WHERE p.user_id=u.id))
+         WHERE u.id = ANY($1) GROUP BY u.id ORDER BY u.id"
+    ).bind(&uids).fetch_all(&s.pool).await.unwrap_or_default();
+    let nodes: Vec<_> = rows.iter().map(|(id,i,e,c)| serde_json::json!({
+        "user_id":id,"income":i,"expense":e,"balance":i-e,"count":c})).collect();
+    Json(serde_json::json!({"ok":true,"user_id":uid,"nodes":nodes}))
 }
 
 // GET /api/family/members?user_id= — semua keturunan (multi-generasi) + profil masing-masing

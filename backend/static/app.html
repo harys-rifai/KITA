@@ -64,6 +64,24 @@ h1{font-size:28px;font-weight:800}
 .row-card .amt{font-weight:800;font-size:15px;white-space:nowrap}
 .amt.in{color:var(--ok)}.amt.out{color:var(--bad)}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e}
+/* org-chart family tree */
+.ftree{overflow-x:auto;padding:6px 0}
+.tn{position:relative;display:inline-block;padding:18px 8px 0;text-align:center}
+.tn::before,.tn::after{content:'';position:absolute;top:0;right:50%;width:50%;height:18px;border-top:2px solid var(--line)}
+.tn::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tn:only-child::before,.tn:only-child::after{display:none}
+.tn:only-child{padding-top:0}
+.tn:first-child::before,.tn:last-child::after{border:0 none}
+.tn:last-child::before{border-right:2px solid var(--line);border-radius:0 10px 0 0}
+.tn:first-child::after{border-radius:10px 0 0 0}
+.tn.root::before,.tn.root::after{display:none}
+.tkids{display:flex;justify-content:center;padding-top:18px;position:relative}
+.tkids::before{content:'';position:absolute;top:0;left:50%;width:0;height:18px;border-left:2px solid var(--line)}
+.tcard{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:var(--shadow);min-width:140px;text-align:left}
+.tcard.root{border-color:var(--brand)}
+.tcard .tic{width:30px;height:30px;border-radius:9px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.tcard .ttx{min-width:0}.tcard .ttx b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.tcard .ttx span{font-size:10px;color:var(--mut);display:block}
 /* quest */
 .quest{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);border:3px solid transparent;transition:border .2s}
 .quest.done{border-color:var(--ok);opacity:.75}
@@ -368,7 +386,7 @@ async function doAuth(){
 }
 async function showPicker(){
   $('auth').classList.add('hidden');$('picker').classList.remove('hidden');
-  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(isMyProfile);
   $('profileGrid').innerHTML=profiles.map(p=>{
     const g=p.age_group||'adult';
     const emo=g==='child'?'🧒':g==='senior'?'👵':'💼';
@@ -417,7 +435,7 @@ function createProfile(){ if(!adultOnly()){toast(t('pm.adultOnly'),true);return}
 async function editProfileById(id){const p=await api('/api/crud/user_profiles/'+id);if(p)profileForm(p);}
 async function manageProfiles(){
   if(!adultOnly()){toast(t('pm.adultOnly'),true);return}
-  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(isMyProfile);
   const members=((await api('/api/family/members?user_id='+session.user_id))||{}).members||[];
   const mname=id=>{const m=members.find(x=>x.id===id);return m?(m.username||m.email||('#'+id)):''};
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
@@ -538,14 +556,18 @@ function buildNav(){
 }
 function go(t){currentTab=t;buildNav();render()}
 async function loadData(){
-  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles]=await Promise.all([
+  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,members]=await Promise.all([
     api('/api/crud/transactions'),api('/api/crud/medications'),api('/api/crud/medication_logs'),
     api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
-    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles')]);
-  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[]};
+    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles'),
+    api('/api/family/members?user_id='+session.user_id)]);
+  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],_members:(members&&members.members)||[]};
   render();
 }
 const fmt=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
+const isMyProfile=p=>p&&(p.user_id===session.user_id||p.linked_user_id===session.user_id);
+const famUserIds=()=>{const s=new Set([session.user_id]);(DB._members||[]).forEach(m=>s.add(m.id));return s};
+const isFamilyProfile=p=>{if(!p)return false;const s=famUserIds();return s.has(p.user_id)||s.has(p.linked_user_id)};
 const esc=s=>String(s??'').replace(/</g,'&lt;');
 
 /* ================= RENDER: ADULT ================= */
@@ -601,7 +623,7 @@ function renderAdultFamily(){
     <div class="mini"><b style="font-size:16px">${md.taken||0}/${md.due||0}</b><span>${t('ov.meds')}</span></div>`;
   });
   loadAppEvents();loadAppTree();
-  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
+  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&isFamilyProfile(p));
   let html='';
   childProfiles.forEach(p=>{
     api('/api/summary/child?profile_id='+p.id).then(sm=>{
@@ -643,19 +665,23 @@ async function checkScam(){
 
 /* ================= RENDER: CHILD ================= */
 function renderChild(){
+  const tasks=DB.todo_tasks.filter(t=>t.profile_id===profile.id);
+  const parents=tasks.filter(t=>!t.parent_task_id), subs=tasks.filter(t=>t.parent_task_id);
+  const subMap={};subs.forEach(s=>{(subMap[s.parent_task_id]=subMap[s.parent_task_id]||[]).push(s)});
+  const qItem=(q,indent)=>`<div class="quest ${q.done?'done':''}" style="${indent?'margin-left:30px':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
+      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${indent?'↳ ':''}${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`;
   const quests=[
     ...DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>({id:s.id,table:'child_schedules',title:s.activity_name,sub:`${s.day_of_week||''} ${s.start_time||''}-${s.end_time||''}`,done:!!s.is_completed,pts:50})),
-    ...DB.todo_tasks.filter(t=>t.profile_id===profile.id).map(t=>({id:t.id,table:'todo_tasks',title:t.task_title,sub:t.category||'',done:!!t.is_completed,pts:50}))
+    ...parents.map(t=>({id:t.id,table:'todo_tasks',title:t.task_title,sub:t.category||'',done:!!t.is_completed,pts:50}))
   ];
-  const done=quests.filter(q=>q.done).length,pts=done*50;
+  const done=quests.filter(q=>q.done).length+subs.filter(s=>s.is_completed).length,pts=done*50;
   $('view').innerHTML=`
     <div class="stat-row" style="grid-template-columns:1fr 1fr">
       <div class="mini"><b style="color:var(--brand)">${pts}</b><span>${t('c.points')}</span></div>
       <div class="mini"><b>${done}/${quests.length}</b><span>${t('c.questsDone')}</span></div>
     </div>
     <div class="sec">${t('c.today')}</div>
-    ${quests.map(q=>`<div class="quest ${q.done?'done':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
-      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`).join('')||'<div class="empty">'+t('c.noQuest')+'</div>'}
+    ${quests.map(q=>qItem(q,false)+(subMap[q.id]||[]).map(s=>qItem({id:s.id,table:'todo_tasks',title:s.task_title,sub:s.category||'',done:!!s.is_completed,pts:50},true)).join('')).join('')||'<div class="empty">'+t('c.noQuest')+'</div>'}
     <div class="sec">${t('c.tree')}</div>
     <div class="card" style="text-align:center"><div style="font-size:52px">🌳</div><p class="sub">${t('c.treeSub')} ${pts>=200?t('c.treeGrow'):t('c.treeWater')}</p></div>`;
 }
@@ -715,19 +741,27 @@ function markMed(medId){
 }
 async function loadAppTree(){
   const b=$('treeBox');if(!b)return;
-  const r=await api('/api/family/members?user_id='+session.user_id);const ms=(r&&r.members)||[];
-  const roleEmoji=ro=>ro==='senior'?'👴':ro==='adult'?'🧑':'🧒';
-  const gen=d=>t('gen.d'+(d>=4?'4':d));
-  b.innerHTML=`<div class="row-card"><div class="ic">🏠</div><div class="tx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span></div></div>`
-    +ms.map(m=>`<div class="row-card"><div class="ic">${roleEmoji(m.member_role)}</div>
-      <div class="tx"><b>${'—'.repeat(Math.min(m.depth||1,3))} ${esc(m.username||m.email||('user '+m.id))}</b><span>${gen(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span></div></div>`).join('')
+  const [r,ft]=await Promise.all([api('/api/family/members?user_id='+session.user_id),api('/api/family/finance_tree?user_id='+session.user_id)]);
+  const ms=(r&&r.members)||[];
+  const fin={};((ft&&ft.nodes)||[]).forEach(n=>fin[n.user_id]=n);
+  const byParent={};ms.forEach(m=>{const k=m.parent_user_id||session.user_id;(byParent[k]=byParent[k]||[]).push(m)});
+  const finHtml=f=>f?`<div style="font-size:10px;font-weight:700;color:${f.balance>=0?'var(--ok)':'var(--bad)'}">+${fmt(f.income)} / −${fmt(f.expense)}</div>`:'';
+  const node=m=>{const kids=byParent[m.id]||[];
+    return `<div class="tn"><div class="tcard"><div class="tic">${m.member_role==='senior'?'👴':m.member_role==='adult'?'🧑':'🧒'}</div>
+      <div class="ttx"><b>${esc(m.username||m.email||('user '+m.id))}</b>
+      <span>${t('gen.d'+(Math.min(m.depth||1,4)))} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span>${finHtml(fin[m.id])}</div></div>
+      ${kids.length?`<div class="tkids">${kids.map(node).join('')}</div>`:''}</div>`};
+  const rootKids=byParent[session.user_id]||[];
+  b.innerHTML=`<div class="ftree"><div class="tn root"><div class="tcard root"><div class="tic">🏠</div>
+    <div class="ttx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span>${finHtml(fin[session.user_id])}</div></div>
+    ${rootKids.length?`<div class="tkids">${rootKids.map(node).join('')}</div>`:''}</div></div>`
     ||`<div class="empty">${t('picker.empty')}</div>`;
 }
 /* ---- family events ---- */
 const EVTYPES=['acara','makanan','perjalanan','kesehatan','pendidikan','ibadah','belanja','lainnya'];
 const evtEmoji=tp=>({acara:'🎉',makanan:'🍚',perjalanan:'🧳',kesehatan:'🏥',pendidikan:'📚',ibadah:'🕌',belanja:'🛒',lainnya:'📌'}[tp]||'📌');
 async function loadAppEvents(){
-  const evs=((await api('/api/crud/family_events'))||[]).filter(e=>e.user_id===session.user_id).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
+  const evs=((await api('/api/crud/family_events'))||[]).filter(e=>e.user_id===session.user_id||(e.participant_profile_ids||[]).includes(profile&&profile.id)).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
   const b=$('evBox');if(!b)return;
   const today=new Date().toISOString().slice(0,10);
   const list=evs.filter(e=>(e.event_date||'')>=today&&e.status!=='batal').concat(evs.filter(e=>(e.event_date||'')<today||e.status==='batal').reverse());

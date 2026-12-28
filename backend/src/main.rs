@@ -73,6 +73,8 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/sync_status", get(list_sync))
         .route("/api/telemetry", get(list_telemetry))
         .route("/api/report/finance", get(report_finance))
+        .route("/api/finance/summary", get(finance_summary))
+        .route("/api/finance/family", get(finance_family))
         .route("/api/report/medication", get(report_med))
         .route("/api/report/child", get(report_child))
         .route("/api/report/mrr", get(report_mrr))
@@ -197,6 +199,73 @@ async fn report_finance(axum::extract::State(s): axum::extract::State<Arc<AppSta
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"user":r.user_id,"month":r.report_month,"income":bd(r.total_income),"expense":bd(r.total_expense),"net":bd(r.net_balance)})).collect();
     Json(serde_json::json!(v))
 }
+// GET /api/finance/summary?user_id=&profile_id= — rekap keuangan scope tertentu + plan vs realisasi
+async fn finance_summary(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let pid = q.get("profile_id").and_then(|v| v.parse::<i32>().ok());
+    let mstart = q.get("month").cloned().unwrap_or_else(|| chrono::Utc::now().format("%Y-%m").to_string());
+    let month_start = format!("{}-01", mstart);
+    // placeholder: $1=user, $2=profile_id (jika ada), lalu $N=month_start
+    let pf = if pid.is_some() { " AND profile_id=$2" } else { "" };
+    let mph = if pid.is_some() { "$3" } else { "$2" };
+    let sql = format!(" FROM user_data.transactions WHERE user_id=$1{} AND transaction_date >= {}::date AND transaction_date < ({}::date + interval '1 month')", pf, mph, mph);
+    macro_rules! bindbase {
+        ($query:expr) => {{
+            let mut qq = $query.bind(uid);
+            if let Some(p) = pid { qq = qq.bind(p); }
+            qq.bind(month_start.clone())
+        }};
+    }
+    let qsum = format!("SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8 inc, COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8 exp, COUNT(*)::int cnt {}", sql);
+    let row = bindbase!(sqlx::query_as::<_, (f64,f64,i64)>(&qsum)).fetch_one(&s.pool).await;
+    let qcat = format!("SELECT COALESCE(category,'Lainnya') cat, transaction_type ty, SUM(amount)::float8 amt, COUNT(*)::int n {} GROUP BY 1,2 ORDER BY amt DESC", sql);
+    let cats = bindbase!(sqlx::query_as::<_, (String,String,f64,i64)>(&qcat)).fetch_all(&s.pool).await.unwrap_or_default();
+    // plans + realisasi
+    let qplan = "SELECT id, profile_id, category, planned_amount::float8, period_month::text, notes FROM user_data.finance_plans WHERE user_id=$1 AND is_active AND (period_month IS NULL OR period_month=$2::date)".to_string();
+    let plans_raw = sqlx::query_as::<_, (i32,Option<i32>,String,f64,Option<String>,Option<String>)>(&qplan).bind(uid).bind(month_start.clone()).fetch_all(&s.pool).await.unwrap_or_default();
+    let mut plans = Vec::new();
+    for (id,ppid,cat,planned,pm,notes) in plans_raw {
+        if let Some(want)=pid { if ppid!=Some(want) && ppid.is_some() { continue } }
+        // actual = pengeluaran kategori tsb dalam scope
+        let qa = format!("SELECT COALESCE(SUM(amount),0)::float8 FROM user_data.transactions WHERE user_id=$1 AND category=$2 AND transaction_type<>'income' AND transaction_date>=$4::date AND transaction_date<($4::date+interval '1 month'){}", if pid.is_some(){" AND profile_id=$3"}else{""});
+        let mut q = sqlx::query_scalar::<_,f64>(&qa).bind(uid).bind(&cat);
+        if let Some(p)=pid { q=q.bind(p); }
+        let actual = q.bind(month_start.clone()).fetch_one(&s.pool).await.unwrap_or(0.0);
+        plans.push(serde_json::json!({"id":id,"profile_id":ppid,"category":cat,"planned":planned,"actual":actual,"period_month":pm,"notes":notes}));
+    }
+    let (inc,exp,_cnt) = row.unwrap_or((0.0,0.0,0));
+    Json(serde_json::json!({
+        "ok":true,"user_id":uid,"profile_id":pid,"month":mstart,
+        "income":inc,"expense":exp,"balance":inc-exp,
+        "by_category":cats.iter().map(|(c,t,a,n)| serde_json::json!({"category":c,"type":t,"amount":a,"count":n})).collect::<Vec<_>>(),
+        "plans":plans
+    }))
+}
+
+// GET /api/finance/family?user_id= — akumulasi keuangan semua profil ke akun orang tua
+async fn finance_family(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let rows = sqlx::query_as::<_, (i32,String,String,f64,f64,i64)>(
+        "SELECT p.id, p.profile_name, p.age_group,
+           COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type='income'),0)::float8,
+           COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type<>'income'),0)::float8,
+           COUNT(t.id)::int
+         FROM master.user_profiles p
+         LEFT JOIN user_data.transactions t ON t.profile_id=p.id AND t.user_id=$1
+           AND t.transaction_date >= date_trunc('month', now())
+         WHERE p.user_id=$1 GROUP BY p.id, p.profile_name, p.age_group ORDER BY p.id"
+    ).bind(uid).fetch_all(&s.pool).await.unwrap_or_default();
+    let acc = sqlx::query_as::<_, (f64,f64,i64)>(
+        "SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8,
+                COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8, COUNT(*)::int
+         FROM user_data.transactions WHERE user_id=$1 AND profile_id IS NULL
+           AND transaction_date >= date_trunc('month', now())"
+    ).bind(uid).fetch_one(&s.pool).await.unwrap_or((0.0,0.0,0));
+    let profiles: Vec<_> = rows.iter().map(|(id,n,g,i,e,c)| serde_json::json!({
+        "profile_id":id,"name":n,"age_group":g,"income":i,"expense":e,"balance":i-e,"count":c})).collect();
+    Json(serde_json::json!({"ok":true,"user_id":uid,"account":{"income":acc.0,"expense":acc.1,"balance":acc.0-acc.1,"count":acc.2},"profiles":profiles}))
+}
+
 async fn report_med(axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
     let rows = sqlx::query!("SELECT profile_name, total_scheduled, total_taken, compliance_percentage FROM user_data.view_senior_medication_compliance").fetch_all(&s.pool).await.unwrap();
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"profile":r.profile_name,"scheduled":r.total_scheduled,"taken":r.total_taken,"pct":bd(r.compliance_percentage)})).collect();
@@ -258,6 +327,7 @@ fn table_name(t: &str) -> Option<&'static str> {
         "reminders" => Some("user_data.reminders"),
         "todo_tasks" => Some("user_data.todo_tasks"),
         "sync_status" => Some("user_data.sync_status"),
+        "finance_plans" => Some("user_data.finance_plans"),
         "app_telemetry" => Some("user_data.app_telemetry"),
         "config" => Some("master.app_config"),
         "notify_issue" => Some("master.notify_issue"),

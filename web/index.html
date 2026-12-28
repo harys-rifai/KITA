@@ -540,7 +540,7 @@ function logout(){S.set('kita_session',null);S.set('kita_profile',null);location
 /* ================= NAV ================= */
 const NAV={
   adult:[['dashboard','📊','nav.dashboard'],['finance','💸','nav.finance'],['family','👨‍👩‍👧','nav.family'],['tools','🛠️','nav.tools']],
-  child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['help','❓','nav.help']],
+  child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['wallet','💰','nav.wallet'],['help','❓','nav.help']],
   senior:[['home','🏠','nav.home'],['family','👨‍👩‍👧','nav.family']]
 };
 // Rules per profil (diatur parent -> disimpan di user_profiles.settings.rules)
@@ -561,11 +561,11 @@ function toggleSidebar(open){$('sidebar').classList.toggle('open',open);$('overl
 
 /* ================= DATA ================= */
 async function loadData(){
-  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles]=await Promise.all([
+  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,plans]=await Promise.all([
     api('/api/crud/transactions'),api('/api/crud/medications'),api('/api/crud/medication_logs'),
     api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
-    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles')]);
-  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[]};
+    api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles'),api('/api/crud/finance_plans')]);
+  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],finance_plans:plans||[]};
   if(profile){const full=DB._profiles.find(x=>x.id===profile.id);if(full)profile={...profile,settings:full.settings||{}};}
   render();
 }
@@ -589,6 +589,7 @@ function render(){
   }else if(profile.age_group==='child'){
     if(currentTab==='quest')renderChild();
     else if(currentTab==='points')renderChildProfile();
+    else if(currentTab==='wallet')renderChildWallet();
     else renderChildTools();
   }else{
     if(currentTab==='home')renderSeniorHome();
@@ -667,21 +668,28 @@ function delTx(id){
   if(navigator.onLine){api('/api/crud/transactions/'+id,{method:'DELETE'}).then(res=>{if(!res||res.ok===false)toast(t('delFail')||'Gagal',true);loadData()})}
   else{enqueue({op:'delete',table:'transactions',id});toast(t('sync.off'))}
 }
+let FIN_FILTER='',FIN_PROF='';
+function profName(id){const p=(DB._profiles||[]).find(x=>x.id===id);return p?(p.profile_name||('#'+id)):t('fin.account')}
 function renderAdFin(){
   const tx=myTx();
   const types=['','expense','income','bill','receipt'];
   let list=tx;
-  if(FIN_FILTER)list=tx.filter(t=>t.transaction_type===FIN_FILTER);
+  if(FIN_FILTER)list=list.filter(t=>t.transaction_type===FIN_FILTER);
+  if(FIN_PROF==='__null')list=list.filter(t=>!t.profile_id);
+  else if(FIN_PROF)list=list.filter(t=>t.profile_id===Number(FIN_PROF));
   const per=10,pages=Math.max(1,Math.ceil(list.length/per));
   if(PAGE_TX>pages)PAGE_TX=pages;
   const slice=list.slice((PAGE_TX-1)*per,PAGE_TX*per);
+  const profOpts=`<option value="">${t('a.all')}</option><option value="__null">${t('fin.account')}</option>`+(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}"${FIN_PROF===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
   $('view').innerHTML=`
     <div class="page-title">${t('a.allTx')}</div><div class="page-sub">${list.length} ${t('a.tx').toLowerCase()}</div>
-    <div class="card" style="margin-bottom:16px"><div class="grid c4" style="align-items:end">
+    <div id="finSummary"><div class="empty" style="padding:18px">${t('a.loading')}</div></div>
+    <div class="card" style="margin:16px 0"><div class="grid c4" style="align-items:end">
+      <div class="field" style="margin:0"><label>${t('fin.for')}</label><select id="finProf" onchange="FIN_PROF=this.value;PAGE_TX=1;renderAdFin()">${profOpts}</select></div>
       <div class="field" style="margin:0"><label>${t('m.type')}</label><select id="finFilter" onchange="FIN_FILTER=this.value;PAGE_TX=1;renderAdFin()">
         ${types.map(x=>`<option value="${x}"${FIN_FILTER===x?' selected':''}>${x?t('tx.'+x):t('a.all')}</option>`).join('')}</select></div>
-      <div></div><div></div>
-      <button class="btn" onclick="openTxModal()">${t('a.addTx')}</button>
+      <div></div>
+      <div style="display:flex;gap:8px"><button class="btn ghost" onclick="openPlanModal()">＋ ${t('fin.plan')}</button><button class="btn" onclick="openTxModal()">${t('a.addTx')}</button></div>
     </div></div>
     <div class="table-wrap"><table><thead><tr><th>${t('m.date')}</th><th>${t('m.merchant')}</th><th>${t('m.cat')}</th><th>${t('m.type')}</th><th style="text-align:right">${t('m.amount')}</th><th></th></tr></thead><tbody>
     ${slice.map(r=>`<tr>
@@ -862,9 +870,11 @@ async function dashDoScan(){
 function openTxModal(id,prefill){
   const row=id?DB.transactions.find(r=>r.id===id):null;
   const p=prefill||{};
-  const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',...p};
+  const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',profile_id:profile&&profile.age_group!=='adult'?profile.id:null,...p};
+  const profOpts=`<option value="">${t('fin.account')}</option>`+(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}"${d.profile_id===p.id?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
   openModal(`<h2>${row?t('m.editTx'):t('a.addTx')}</h2>
     <div class="field"><label>${t('m.type')}</label><select id="txType">${['expense','income','bill','receipt'].map(x=>`<option value="${x}"${d.transaction_type===x?' selected':''}>${t('tx.'+x)}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('fin.for')}</label><select id="txProfile">${profOpts}</select></div>
     <div class="field"><label>${t('m.amount')}</label><input id="txAmt" type="number" value="${d.amount??''}" placeholder="150000"></div>
     <div class="field"><label>${t('m.merchant')}</label><input id="txMerch" value="${esc(d.merchant_name||'')}" placeholder="Indomaret, Gaji, PLN…"></div>
     <div class="field"><label>${t('m.cat')}</label><input id="txCat" value="${esc(d.category||'')}" placeholder="Makanan, Transport, …"></div>
@@ -875,8 +885,9 @@ function openTxModal(id,prefill){
 }
 async function saveTx(id){
   const amt=Number($('txAmt').value);if(!amt){toast(t('m.fillAmt'),true);return}
+  const pidRaw=$('txProfile')?$('txProfile').value:'';
   const data={
-    user_id:session.user_id,transaction_type:$('txType').value,amount:amt,
+    user_id:session.user_id,profile_id:pidRaw?Number(pidRaw):null,transaction_type:$('txType').value,amount:amt,
     merchant_name:$('txMerch').value||null,category:$('txCat').value||null,
     transaction_date:$('txDate').value?$('txDate').value.replace('T',' ')+':00':new Date().toISOString().slice(0,19).replace('T',' '),
     description:$('txDesc').value||null};
@@ -965,6 +976,23 @@ function renderChildProfile(){
     <h2 style="font-size:22px">${esc(profile.name)}</h2><p style="color:var(--mut);margin-top:6px">${t('c.totalPts')} <b style="color:var(--brand);font-size:20px">${pts}</b></p></div>
     <div class="page-title" style="font-size:17px">${t('c.weekSched')}</div>
     ${DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>`<div class="row-card"><div class="ic">📅</div><div class="tx"><b>${esc(s.activity_name)}</b><span>${s.day_of_week} ${s.start_time||''}-${s.end_time||''}</span></div>${s.is_completed?'<span class="pill green">✓</span>':''}</div>`).join('')||'<div class="empty">'+t('c.noSched')+'</div>'}`;
+}
+/* ---- child wallet: saldo & mutasi uang saku sendiri ---- */
+function renderChildWallet(){
+  const tx=DB.transactions.filter(t=>t.profile_id===profile.id);
+  const inc=tx.filter(t=>t.transaction_type==='income').reduce((a,t)=>a+Number(t.amount||0),0);
+  const exp=tx.filter(t=>t.transaction_type!=='income').reduce((a,t)=>a+Number(t.amount||0),0);
+  $('view').innerHTML=`<div class="page-title">${t('w.title')}</div><div class="page-sub">${t('w.sub')}</div>
+    <div class="stat-row" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="mini"><b style="color:var(--ok)">${fmt(inc)}</b><span>${t('w.in')}</span></div>
+      <div class="mini"><b style="color:var(--bad)">${fmt(exp)}</b><span>${t('w.out')}</span></div>
+      <div class="mini"><b style="color:var(--brand)">${fmt(inc-exp)}</b><span>${t('w.balance')}</span></div>
+    </div>
+    <div class="sec">${t('w.history')}</div>
+    ${tx.slice(0,30).map(r=>`<div class="row-card"><div class="ic">${r.transaction_type==='income'?'💰':'🛍️'}</div>
+      <div class="tx"><b>${esc(r.merchant_name||r.category||'—')}</b><span>${esc((r.transaction_date||'').slice(0,10))}</span></div>
+      <div class="amt ${r.transaction_type==='income'?'in':'out'}">${r.transaction_type==='income'?'+':'−'} ${fmt(r.amount)}</div></div>`).join('')
+      ||'<div class="empty">'+t('w.empty')+'</div>'}`;
 }
 function renderChildTools(){
   $('view').innerHTML=`<div class="page-title">${t('c.help')}</div>

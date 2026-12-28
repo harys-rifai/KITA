@@ -128,6 +128,7 @@ body.mode-senior .mini b{font-size:30px}
     <div class="field" id="regPhoneWrap" class="hidden"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="08xx"></div>
     <div class="field"><label>Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
     <button class="btn" onclick="doAuth()" data-i18n="auth.next">Lanjut</button>
+    <button onclick="openForgot()" data-i18n="pw.forgot" style="display:block;margin:12px auto 0;background:none;border:none;color:var(--brand);font-size:13px;font-weight:600;text-decoration:underline">Lupa password?</button>
     <div id="authErr" style="color:var(--bad);font-size:13px;margin-top:10px;text-align:center"></div>
   </div>
 </div>
@@ -138,6 +139,8 @@ body.mode-senior .mini b{font-size:30px}
   <p class="sub" style="margin-bottom:22px" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
   <div class="picker-grid" id="profileGrid"></div>
   <button class="btn ghost small" style="margin-top:14px" onclick="createProfile()" data-i18n="np.add">＋ Tambah Profil</button>
+  <button class="btn ghost small" style="margin-top:10px" onclick="manageProfiles()" data-i18n="pm.manage">⚙️ Kelola Profil</button>
+  <button class="btn ghost small" style="margin-top:10px" onclick="openChangePw()" data-i18n="pw.change">🔑 Ganti Password</button>
   <button class="btn ghost small" style="margin-top:10px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
 </div>
 
@@ -188,7 +191,9 @@ id:{
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
  'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar',
- 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil dibuat','saveFail':'Gagal menyimpan',
+ 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan','saveFail':'Gagal menyimpan',
+ 'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?','m.deleted':'Data dihapus',
+ 'pw.forgot':'Lupa password?','pw.change':'🔑 Ganti Password','pw.titleF':'Reset Password','pw.titleC':'Ganti Password','pw.old':'Password lama','pw.new':'Password baru','pw.confirm':'Ulangi password baru','pw.submit':'Simpan','pw.errFill':'Isi semua field (password min 4)','pw.done':'Password berhasil disimpan','pw.fail':'Gagal — periksa data','pw.mismatch':'Konfirmasi password tidak sama','pw.forgotSub':'Masukkan email + no. HP terdaftar untuk reset password.',
  'picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
@@ -231,7 +236,9 @@ en:{
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
  'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out',
- 'np.add':'＋ Add Profile','np.title':'New Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile created','saveFail':'Failed to save',
+ 'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved','saveFail':'Failed to save',
+ 'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?','m.deleted':'Data deleted',
+ 'pw.forgot':'Forgot password?','pw.change':'🔑 Change Password','pw.titleF':'Reset Password','pw.titleC':'Change Password','pw.old':'Current password','pw.new':'New password','pw.confirm':'Repeat new password','pw.submit':'Save','pw.errFill':'Fill all fields (min 4 chars)','pw.done':'Password saved','pw.fail':'Failed — check your data','pw.mismatch':'Passwords do not match','pw.forgotSub':'Enter your registered email + phone number to reset.',
  'picker.empty':'No profiles yet. Register first to create one.',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
@@ -354,16 +361,83 @@ async function submitPin(){
   else $('pinErr').textContent=r.error||t('pin.wrong');
 }
 $('pinInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')submitPin()});
-function createProfile(){
-  openModal(`<h2 style="margin-bottom:14px">${t('np.title')}</h2>
-    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100"></div>
-    <div class="field"><label>${t('np.mode')}</label><select id="npGroup"><option value="adult">${t('grp.adult')}</option><option value="child">${t('grp.child')}</option><option value="senior">${t('grp.senior')}</option></select></div>
-    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4"></div>
+let editingProfile=null;
+function profileForm(p){
+  editingProfile=p?p.id:null;
+  openModal(`<h2 style="margin-bottom:14px">${p?t('np.edit'):t('np.title')}</h2>
+    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100" value="${p?String(p.profile_name||'').replace(/"/g,'&quot;'):''}"></div>
+    <div class="field"><label>${t('np.mode')}</label><select id="npGroup">
+      <option value="adult"${p&&p.age_group==='adult'?' selected':''}>${t('grp.adult')}</option>
+      <option value="child"${p&&p.age_group==='child'?' selected':''}>${t('grp.child')}</option>
+      <option value="senior"${p&&p.age_group==='senior'?' selected':''}>${t('grp.senior')}</option></select></div>
+    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4" placeholder="${p&&p.pin_security?'••••':'—'}"></div>
     <button class="btn" onclick="saveProfile()">${t('m.save')}</button>`);
+}
+function createProfile(){ profileForm(null); }
+async function editProfileById(id){const p=await api('/api/crud/user_profiles/'+id);if(p)profileForm(p);}
+async function manageProfiles(){
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
+  const lbl=g=>t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));
+  const rows=profiles.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
+    <span style="font-size:20px">${emo(p.age_group)}</span>
+    <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${p.profile_name||lbl(p.age_group)}</div>
+    <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒':''}</div></div>
+    <button class="btn ghost small" onclick="editProfileById(${p.id})">${t('pm.edit')}</button>
+    <button class="btn ghost small" onclick="delProfile(${p.id})" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
+  openModal(`<h2 style="margin-bottom:6px">${t('pm.title')}</h2>
+    <p class="sub" style="margin-bottom:8px">${t('pm.hint')}</p>
+    ${rows||'<p class="sub">'+t('picker.empty')+'</p>'}
+    <button class="btn" style="margin-top:14px" onclick="profileForm(null)">${t('np.add')}</button>`);
+}
+async function delProfile(id){
+  if(!confirm(t('pm.delConfirm')))return;
+  const r=await api('/api/crud/user_profiles/'+id,{method:'DELETE'});
+  if(r&&(r.ok||r.ok===undefined)){showPicker();toast(t('m.deleted'));}
+  else toast(t('saveFail'),true);
+}
+/* ---- password ---- */
+function openForgot(){
+  openModal(`<h2 style="margin-bottom:14px">${t('pw.titleF')}</h2>
+    <p class="sub" style="margin-bottom:12px">${t('pw.forgotSub')}</p>
+    <div class="field"><label>${t('auth.email')}</label><input id="pfEmail" type="email"></div>
+    <div class="field"><label>${t('auth.phone')}</label><input id="pfPhone"></div>
+    <div class="field"><label>${t('pw.new')}</label><input id="pfNew" type="text" minlength="4"></div>
+    <button class="btn" onclick="submitForgot()">${t('pw.submit')}</button>`);
+}
+async function submitForgot(){
+  const email=$('pfEmail').value.trim(),phone=$('pfPhone').value.trim(),np=$('pfNew').value;
+  if(!email||!phone||np.length<4)return toast(t('pw.errFill'),true);
+  const r=await post('/api/password/forgot',{email,phone,new_password:np});
+  if(r&&r.ok){closeModal();toast(t('pw.done'));$('auth').classList.remove('hidden');$('picker').classList.add('hidden');}
+  else toast(r?r.error:t('pw.fail'),true);
+}
+function openChangePw(){
+  openModal(`<h2 style="margin-bottom:14px">${t('pw.titleC')}</h2>
+    <div class="field"><label>${t('pw.old')}</label><input id="pcOld" type="password"></div>
+    <div class="field"><label>${t('pw.new')}</label><input id="pcNew" type="text" minlength="4"></div>
+    <div class="field"><label>${t('pw.confirm')}</label><input id="pcNew2" type="text" minlength="4"></div>
+    <button class="btn" onclick="submitChangePw()">${t('pw.submit')}</button>`);
+}
+async function submitChangePw(){
+  const o=$('pcOld').value,n=$('pcNew').value,n2=$('pcNew2').value;
+  if(!o||n.length<4)return toast(t('pw.errFill'),true);
+  if(n!==n2)return toast(t('pw.mismatch'),true);
+  const r=await post('/api/password/change',{user_id:session.user_id,old_password:o,new_password:n});
+  if(r&&r.ok){closeModal();toast(t('pw.done'))}
+  else toast(r?r.error:t('pw.fail'),true);
 }
 async function saveProfile(){
   const name=$('npName').value.trim();if(!name)return toast(t('np.nameReq'),true);
   const pin=$('npPin').value;
+  if(editingProfile){
+    const data={profile_name:name,age_group:$('npGroup').value};
+    if(pin)data.pin_security=pin.slice(0,4);
+    const r=await api('/api/crud/user_profiles/'+editingProfile,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(r&&(r.ok||r.ok===undefined)){closeModal();showPicker();toast(t('np.done'));}
+    else toast(t('saveFail'),true);
+    return;
+  }
   const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
   if(pin)data.pin_security=pin.slice(0,4);
   const r=await post('/api/crud/user_profiles',data);

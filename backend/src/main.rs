@@ -84,6 +84,9 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/alerts", get(alerts))
         .route("/api/ocr/parse", axum::routing::post(ocr_parse))
         .route("/api/profile/pin", axum::routing::post(verify_pin))
+        .route("/api/password/change", axum::routing::post(password_change))
+        .route("/api/password/forgot", axum::routing::post(password_forgot))
+        .route("/api/password/reset", axum::routing::post(password_reset))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -107,9 +110,9 @@ async fn list_users(axum::extract::State(s): axum::extract::State<Arc<AppState>>
     Json(serde_json::json!(v))
 }
 async fn login(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
-    let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
+    let ident = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
     let pass = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    let row = sqlx::query!("SELECT id, password_hash FROM master.users WHERE email=$1", email).fetch_optional(&s.pool).await.unwrap();
+    let row = sqlx::query!("SELECT id, password_hash FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap();
     match row {
         Some(r) => {
             let ok = bcrypt::verify(pass, &r.password_hash).unwrap_or(false);
@@ -311,15 +314,39 @@ async fn crud_columns(axum::extract::Path(table): axum::extract::Path<String>, a
     let rows: Vec<(String, String, String, Option<i32>)> = sqlx::query_as(
         "SELECT column_name, data_type, is_nullable, character_maximum_length FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
     ).bind(schema).bind(tname).fetch_all(&s.pool).await.unwrap_or_default();
-    let cols: Vec<_> = rows.into_iter().filter(|(c,_,_,_)| c!="id").map(|(c,t,n,l)| serde_json::json!({
+    let mut cols: Vec<_> = rows.into_iter().filter(|(c,_,_,_)| c!="id" && c!="password_hash").map(|(c,t,n,l)| serde_json::json!({
         "name":c,"type":t,"required":n=="NO","max_length":l
     })).collect();
+    if qn == "master.users" {
+        cols.push(serde_json::json!({"name":"password","type":"password","required":false,"max_length":null}));
+    }
     Json(serde_json::json!({"ok":true,"columns":cols}))
+}
+
+// Untuk master.users: field `password` di-hash ke password_hash; password_hash tidak bisa di-set langsung.
+fn prep_user_body(qn: &str, obj: &mut serde_json::Map<String, serde_json::Value>, is_create: bool) -> Result<(), String> {
+    if qn != "master.users" { return Ok(()); }
+    obj.remove("password_hash");
+    if is_create {
+        let em = obj.get("email").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let un = obj.get("username").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if em.is_empty() && un.is_empty() { return Err("email atau username wajib diisi".into()); }
+    }
+    let pw = obj.remove("password").and_then(|v| v.as_str().map(|s| s.to_string())).unwrap_or_default();
+    if pw.is_empty() {
+        if is_create { return Err("password wajib diisi".into()); }
+        return Ok(());
+    }
+    if pw.len() < 4 { return Err("password min 4 karakter".into()); }
+    let hash = bcrypt::hash(&pw, 10).map_err(|e| e.to_string())?;
+    obj.insert("password_hash".into(), serde_json::json!(hash));
+    Ok(())
 }
 
 async fn crud_create(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
-    let obj = body.as_object().cloned().unwrap_or_default();
+    let mut obj = body.as_object().cloned().unwrap_or_default();
+    if let Err(e) = prep_user_body(qn, &mut obj, true) { return Json(serde_json::json!({"ok":false,"error":e})); }
     if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
     let cols: Vec<&String> = obj.keys().collect();
     let casts = col_casts(&s.pool, qn).await;
@@ -338,7 +365,8 @@ async fn crud_create(axum::extract::Path(table): axum::extract::Path<String>, ax
 }
 async fn crud_update_one(axum::extract::Path((table,id)): axum::extract::Path<(String,String)>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
-    let obj = body.as_object().cloned().unwrap_or_default();
+    let mut obj = body.as_object().cloned().unwrap_or_default();
+    if let Err(e) = prep_user_body(qn, &mut obj, false) { return Json(serde_json::json!({"ok":false,"error":e})); }
     if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
     let cols: Vec<&String> = obj.keys().collect();
     let casts = col_casts(&s.pool, qn).await;
@@ -365,13 +393,16 @@ async fn crud_update_all(axum::extract::Path(_table): axum::extract::Path<String
 // POST /api/register — alur_apps.md: registrasi akun baru (bcrypt hash)
 async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let username = body.get("username").and_then(|v| v.as_str()).unwrap_or("").trim();
     let pass = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    if email.is_empty() || pass.len() < 4 { return Json(serde_json::json!({"ok":false,"error":"email required, password min 4 chars"})); }
-    let exists = sqlx::query!("SELECT id FROM master.users WHERE email=$1", email).fetch_optional(&s.pool).await.unwrap();
-    if exists.is_some() { return Json(serde_json::json!({"ok":false,"error":"email already registered"})); }
+    if (email.is_empty() && username.is_empty()) || pass.len() < 4 { return Json(serde_json::json!({"ok":false,"error":"email atau username wajib, password min 4 chars"})); }
+    let exists = sqlx::query!("SELECT id FROM master.users WHERE email=$1 OR username=$2", email, username).fetch_optional(&s.pool).await.unwrap();
+    if exists.is_some() { return Json(serde_json::json!({"ok":false,"error":"email/username sudah terdaftar"})); }
     let hash = bcrypt::hash(pass, 10).unwrap_or_default();
     let phone = body.get("phone").and_then(|v| v.as_str());
-    let row = sqlx::query!("INSERT INTO master.users (email, phone, password_hash, subscription_status) VALUES ($1,$2,$3,'trial') RETURNING id", email, phone, hash)
+    let uname: Option<&str> = if username.is_empty() { None } else { Some(username) };
+    let em: Option<&str> = if email.is_empty() { None } else { Some(email) };
+    let row = sqlx::query!("INSERT INTO master.users (email, username, phone, password_hash, subscription_status) VALUES ($1,$2,$3,$4,'trial') RETURNING id", em, uname, phone, hash)
         .fetch_one(&s.pool).await;
     match row {
         Ok(r) => {
@@ -380,7 +411,7 @@ async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, 
             // auto-buat profil default supaya user langsung bisa masuk (bisa dioverride via body)
             let pname = body.get("profile_name").and_then(|v| v.as_str()).map(|x| x.trim().to_string())
                 .filter(|x| !x.is_empty())
-                .unwrap_or_else(|| email.split('@').next().unwrap_or("User").to_string());
+                .unwrap_or_else(|| email.split('@').next().filter(|x|!x.is_empty()).or(Some(username)).unwrap_or("User").to_string());
             let agroup = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("adult");
             let _ = sqlx::query!("INSERT INTO master.user_profiles (user_id, profile_name, age_group) VALUES ($1,$2,$3)", r.id, pname, agroup).execute(&s.pool).await;
             Json(serde_json::json!({"ok":true,"id":r.id,"token":"demo"}))
@@ -587,6 +618,64 @@ async fn report_feature_popularity(axum::extract::State(s): axum::extract::State
     let rows = sqlx::query!("SELECT event_name, event_category, total_times_used, avg_usage_duration_sec FROM master.view_admin_feature_popularity").fetch_all(&s.pool).await.unwrap_or_default();
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"event":r.event_name,"category":r.event_category,"uses":r.total_times_used,"avg_duration":bd(r.avg_usage_duration_sec)})).collect();
     Json(serde_json::json!(v))
+}
+
+// ===================== PASSWORD MANAGEMENT =====================
+async fn hash_and_set(s: &Arc<AppState>, user_id: i32, new_pass: &str) -> Result<(), String> {
+    if new_pass.len() < 4 { return Err("password min 4 chars".into()); }
+    let hash = bcrypt::hash(new_pass, 10).map_err(|e| e.to_string())?;
+    sqlx::query!("UPDATE master.users SET password_hash=$1, updated_at=now() WHERE id=$2", hash, user_id)
+        .execute(&s.pool).await.map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// POST /api/password/change — user ganti password sendiri (verifikasi password lama)
+async fn password_change(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let uid = body.get("user_id").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    let old = body.get("old_password").and_then(|v| v.as_str()).unwrap_or("");
+    let new = body.get("new_password").and_then(|v| v.as_str()).unwrap_or("");
+    let row = sqlx::query!("SELECT password_hash FROM master.users WHERE id=$1", uid).fetch_optional(&s.pool).await.unwrap_or(None);
+    let Some(r) = row else { return Json(serde_json::json!({"ok":false,"error":"user not found"})); };
+    if !bcrypt::verify(old, &r.password_hash).unwrap_or(false) {
+        return Json(serde_json::json!({"ok":false,"error":"old password salah"}));
+    }
+    match hash_and_set(&s, uid, new).await {
+        Ok(_) => Json(serde_json::json!({"ok":true})),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e})),
+    }
+}
+
+// POST /api/password/forgot — lupa password: verifikasi email + no. HP terdaftar
+async fn password_forgot(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let ident = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let phone = body.get("phone").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let new = body.get("new_password").and_then(|v| v.as_str()).unwrap_or("");
+    let row = sqlx::query!("SELECT id, phone FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap_or(None);
+    let Some(r) = row else { return Json(serde_json::json!({"ok":false,"error":"akun tidak terdaftar"})); };
+    let stored = r.phone.unwrap_or_default().replace([' ','-'], "");
+    let given = phone.replace([' ','-'], "");
+    // longgar: nomor persis sama ATAU 4 digit terakhir cocok (demo — produksi pakai OTP)
+    let ok = stored == given
+        || (stored.len() >= 4 && given.len() >= 4 && stored.ends_with(&given[given.len()-4..]));
+    if stored.is_empty() || !ok {
+        return Json(serde_json::json!({"ok":false,"error":"no. HP tidak cocok"}));
+    }
+    match hash_and_set(&s, r.id, new).await {
+        Ok(_) => Json(serde_json::json!({"ok":true})),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e})),
+    }
+}
+
+// POST /api/password/reset — reset oleh admin (tanpa password lama)
+async fn password_reset(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let ident = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let new = body.get("new_password").and_then(|v| v.as_str()).unwrap_or("");
+    let row = sqlx::query!("SELECT id FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap_or(None);
+    let Some(r) = row else { return Json(serde_json::json!({"ok":false,"error":"akun tidak terdaftar"})); };
+    match hash_and_set(&s, r.id, new).await {
+        Ok(_) => Json(serde_json::json!({"ok":true})),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e})),
+    }
 }
 
 // ===================== CLIENT APP ENDPOINTS =====================

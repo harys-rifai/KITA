@@ -37,6 +37,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 .btn.sm{padding:7px 12px;font-size:12.5px;width:auto;border-radius:8px}
 .btn.danger{background:var(--bad)}
 .auth-err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+.forgot{display:block;margin:12px auto 0;background:none;border:none;color:var(--brand);font-size:13px;font-weight:600;text-decoration:underline}
 .lang-btn{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);color:#fff;padding:6px 14px;border-radius:20px;font-weight:700;font-size:12px}
 
 /* ============ PICKER ============ */
@@ -85,8 +86,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 .grid.c4{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7)}
 .card h3{font-size:14px;font-weight:700;margin-bottom:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
-.stat{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7);border-top:3px solid var(--brand);position:relative;overflow:hidden}
-.stat .ic{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:10px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-size:17px}
+.stat{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);border:1px solid rgba(226,232,240,.7);border-top:3px solid var(--acc,var(--brand));position:relative;overflow:hidden}
+.stat .ic{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:10px;background:var(--acc-soft,#eef2ff);display:flex;align-items:center;justify-content:center;font-size:17px}
 .stat .lbl{font-size:12px;color:var(--mut);font-weight:600}
 .stat .val{font-size:26px;font-weight:800;margin-top:4px}
 .stat .sub{font-size:11.5px;color:var(--mut);margin-top:2px}
@@ -174,6 +175,7 @@ tr:hover td{background:#fafbff}
     <div class="field"><label data-i18n="auth.pass">Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
     <div class="field hidden" id="regPhoneWrap"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="0812xxxx"></div>
     <button class="btn" onclick="doAuth()" data-i18n="auth.next">Lanjut</button>
+    <button class="forgot" onclick="openForgot()" data-i18n="pw.forgot">Lupa password?</button>
     <div class="auth-err" id="authErr"></div>
   </div>
 </div>
@@ -185,6 +187,7 @@ tr:hover td{background:#fafbff}
   <p class="sub" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
   <div class="profile-grid" id="profileGrid"></div>
   <button class="btn ghost" style="margin-top:18px" onclick="createProfile()" data-i18n="np.add">＋ Tambah Profil</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="manageProfiles()" data-i18n="pm.manage">⚙️ Kelola Profil</button>
   <button class="btn ghost" style="margin-top:10px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
 </div>
 
@@ -202,6 +205,7 @@ tr:hover td{background:#fafbff}
       <div class="who"><span id="whoName"></span><span id="whoMode"></span></div>
       <div class="sp"></div>
       <span class="syncdot" id="syncDot" title=""></span>
+      <button class="btn ghost sm" onclick="openChangePw()" title="Password">🔑</button>
       <button class="btn ghost sm" onclick="toggleLang()" id="langBtn2">EN</button>
       <button class="btn ghost sm" onclick="switchProfile()" data-i18n="app.switch">Ganti</button>
       <button class="btn ghost sm" onclick="logout()" data-i18n="auth.logout">Keluar</button>
@@ -236,13 +240,20 @@ id:{
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.email':'Email','auth.pass':'Password','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
  'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar','picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
- 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil dibuat',
+ 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan',
+ 'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?',
+ 'm.close':'Tutup','serverDown':'Server tidak merespons',
+ 'fam.manage':'Kelola Anggota','fam.hint':'Orang tua membuat tugas, jadwal & obat untuk tiap profil.','fam.task':'Tugas','fam.sched':'Jadwal','fam.med':'Obat','fam.remind':'Reminder','fam.rules':'Aturan',
+ 'fam.taskTitle':'Judul tugas','fam.taskDesc':'Deskripsi','fam.cat':'Kategori','fam.prio':'Prioritas','fam.due':'Jatuh tempo',
+ 'fam.for':'Untuk profil','fam.actName':'Nama kegiatan','fam.day':'Hari','fam.from':'Mulai','fam.to':'Selesai','fam.actType':'Tipe','fam.notes':'Catatan',
+ 'fam.medName':'Nama obat','fam.dosage':'Dosis / instruksi','fam.schedTimes':'Jam minum (mis. 08:00,20:00)','fam.repeat':'Pengulangan','fam.stock':'Stok',
+ 'fam.remTitle':'Judul reminder','fam.time':'Jam','fam.rulesTitle':'Aturan untuk profil ini','fam.sos':'Tombol SOS',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
  'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
  'sync.pending':' menunggu sinkron','sync.ok':'Semua data aman di server','sync.off':'Offline — data tersimpan lokal','sync.done':'Semua data tersinkron ✓',
  'nav.dashboard':'Dashboard','nav.finance':'Keuangan','nav.family':'Keluarga','nav.tools':'Alat','nav.quest':'Quest','nav.points':'Poin','nav.help':'Bantuan','nav.home':'Beranda',
- 'a.expMonth':'Pengeluaran bln ini','a.income':'Pemasukan','a.net':'Saldo bersih','a.totalTx':'Total transaksi',
+ 'a.expMonth':'Pengeluaran bln ini','a.income':'Pemasukan','a.net':'Saldo bersih','a.totalTx':'Total transaksi','a.topCat':'🏷️ Kategori Terbesar',
  'a.quick':'⚡ Aksi Cepat','a.addTx':'＋ Catat Transaksi','a.scan':'📷 Scan Struk','a.scam':'🛡️ Cek Penipuan','a.family':'👨‍👩‍👧 Pantau Keluarga',
  'a.lastTx':'💸 Transaksi Terakhir','a.noTx':'Belum ada transaksi','a.tx':'Transaksi',
  'a.allTx':'💸 Semua Transaksi','a.billsTitle':'🔁 Tagihan Berulang Terdeteksi','a.add':'＋ Tambah','a.loading':'Memuat…','a.last':'terakhir','a.makeRem':'💡 Buat reminder?',
@@ -271,9 +282,10 @@ id:{
  'm.scan':'📷 Scan Struk','m.photo':'Foto struk (opsional)','m.ocr':'Atau tempel hasil ketikan / paste teks OCR','m.process':'Proses',
  'm.saved':'✓ Hasil Scan','m.category':'Kategori:','m.fixAmt':'Koreksi nominal','m.saveTx':'Simpan Transaksi',
  'm.photoSaved':'Foto tersimpan','m.needOcr':'Tempel teks hasil OCR dulu (kamera→teks)','m.parseFail':'Gagal parse',
- 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal','m.updated':'Transaksi diperbarui','m.deleted':'Transaksi dihapus',
+ 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal','m.updated':'Transaksi diperbarui','m.deleted':'Data dihapus',
  'm.scam':'🛡️ Cek Penipuan','m.scamPh':'Tempel pesan mencurigakan di sini…','m.dosage':'Dosis','m.instructions':'Instruksi','m.stock':'Stok',
- 'delFail':'Gagal menghapus','saveFail':'Gagal menyimpan'
+ 'delFail':'Gagal menghapus','saveFail':'Gagal menyimpan',
+ 'pw.forgot':'Lupa password?','pw.titleF':'Reset Password','pw.titleC':'Ganti Password','pw.old':'Password lama','pw.new':'Password baru','pw.confirm':'Ulangi password baru','pw.submit':'Simpan','pw.errFill':'Isi semua field (password min 4)','pw.done':'Password berhasil disimpan','pw.fail':'Gagal — periksa data','pw.mismatch':'Konfirmasi password tidak sama','pw.forgotSub':'Masukkan email + no. HP terdaftar untuk reset password.'
 },
 en:{
  'app.tagline':'One app, protects everyone','app.switch':'Switch','auth.logout':'Sign out',
@@ -281,13 +293,20 @@ en:{
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.email':'Email','auth.pass':'Password','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
  'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out','picker.empty':'No profiles yet. Register first to create one.',
- 'np.add':'＋ Add Profile','np.title':'New Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile created',
+ 'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved',
+ 'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?',
+ 'm.close':'Close','serverDown':'Server not responding',
+ 'fam.manage':'Manage Members','fam.hint':'Parent creates tasks, schedules & meds for each profile.','fam.task':'Task','fam.sched':'Schedule','fam.med':'Med','fam.remind':'Reminder','fam.rules':'Rules',
+ 'fam.taskTitle':'Task title','fam.taskDesc':'Description','fam.cat':'Category','fam.prio':'Priority','fam.due':'Due',
+ 'fam.for':'For profile','fam.actName':'Activity name','fam.day':'Day','fam.from':'Start','fam.to':'End','fam.actType':'Type','fam.notes':'Notes',
+ 'fam.medName':'Medicine name','fam.dosage':'Dosage / instructions','fam.schedTimes':'Times (e.g. 08:00,20:00)','fam.repeat':'Repeat','fam.stock':'Stock',
+ 'fam.remTitle':'Reminder title','fam.time':'Time','fam.rulesTitle':'Rules for this profile','fam.sos':'SOS button',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
  'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
  'sync.pending':' waiting to sync','sync.ok':'All data safe on server','sync.off':'Offline — data saved locally','sync.done':'All data synced ✓',
  'nav.dashboard':'Dashboard','nav.finance':'Finance','nav.family':'Family','nav.tools':'Tools','nav.quest':'Quest','nav.points':'Points','nav.help':'Help','nav.home':'Home',
- 'a.expMonth':'Spending this month','a.income':'Income','a.net':'Net balance','a.totalTx':'Total transactions',
+ 'a.expMonth':'Spending this month','a.income':'Income','a.net':'Net balance','a.totalTx':'Total transactions','a.topCat':'🏷️ Top Categories',
  'a.quick':'⚡ Quick Actions','a.addTx':'＋ Add Transaction','a.scan':'📷 Scan Receipt','a.scam':'🛡️ Scam Check','a.family':'👨‍👩‍👧 Family Monitor',
  'a.lastTx':'💸 Recent Transactions','a.noTx':'No transactions yet','a.tx':'Transaction',
  'a.allTx':'💸 All Transactions','a.billsTitle':'🔁 Recurring Bills Detected','a.add':'＋ Add','a.loading':'Loading…','a.last':'last','a.makeRem':'💡 Create reminder?','a.all':'All',
@@ -316,9 +335,10 @@ en:{
  'm.scan':'📷 Scan Receipt','m.photo':'Receipt photo (optional)','m.ocr':'Or paste OCR text','m.process':'Process',
  'm.saved':'✓ Scan Result','m.category':'Category:','m.fixAmt':'Correct amount','m.saveTx':'Save Transaction',
  'm.photoSaved':'Photo saved','m.needOcr':'Paste OCR text first (camera→text)','m.parseFail':'Parse failed',
- 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount','m.updated':'Transaction updated','m.deleted':'Transaction deleted',
+ 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount','m.updated':'Transaction updated','m.deleted':'Data deleted',
  'm.scam':'🛡️ Scam Check','m.scamPh':'Paste suspicious message here…','m.dosage':'Dosage','m.instructions':'Instructions','m.stock':'Stock',
- 'delFail':'Failed to delete','saveFail':'Failed to save'
+ 'delFail':'Failed to delete','saveFail':'Failed to save',
+ 'pw.forgot':'Forgot password?','pw.titleF':'Reset Password','pw.titleC':'Change Password','pw.old':'Current password','pw.new':'New password','pw.confirm':'Repeat new password','pw.submit':'Save','pw.errFill':'Fill all fields (min 4 chars)','pw.done':'Password saved','pw.fail':'Failed — check your data','pw.mismatch':'Passwords do not match','pw.forgotSub':'Enter your registered email + phone number to reset.'
 }};
 let LANG=localStorage.getItem('kita_lang')||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en');
 function t(k){const d=I18N[LANG]||{};return d[k]!==undefined?d[k]:(I18N.id[k]!==undefined?I18N.id[k]:k)}
@@ -389,6 +409,7 @@ async function doAuth(){
 async function showPicker(){
   $('auth').classList.add('hidden');$('picker').classList.remove('hidden');
   const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  DB._profiles=profiles;
   $('profileGrid').innerHTML=profiles.map(p=>{
     const g=p.age_group||'adult';
     const emo=g==='child'?'🧒':g==='senior'?'👵':'💼';
@@ -406,16 +427,86 @@ function pickProfile(id,name,group,hasPin){
     <div class="actions"><button class="btn" onclick="submitPin()">${t('pin.open')}</button></div>`);setTimeout(()=>$('pinInput')?.focus(),50);}
   else enterApp({id,name,age_group:group});
 }
-function createProfile(){
-  openModal(`<h2>${t('np.title')}</h2>
-    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100"></div>
-    <div class="field"><label>${t('np.mode')}</label><select id="npGroup"><option value="adult">${t('grp.adult')}</option><option value="child">${t('grp.child')}</option><option value="senior">${t('grp.senior')}</option></select></div>
-    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4"></div>
+/* ================= PASSWORD ================= */
+function openForgot(){
+  openModal(`<h2>${t('pw.titleF')}</h2>
+    <p style="font-size:12.5px;color:var(--mut);margin-bottom:12px">${t('pw.forgotSub')}</p>
+    <div class="field"><label>${t('auth.email')}</label><input id="pfEmail" type="email"></div>
+    <div class="field"><label>${t('auth.phone')}</label><input id="pfPhone" placeholder="08xx — 4 digit terakhir diverifikasi"></div>
+    <div class="field"><label>${t('pw.new')}</label><input id="pfNew" type="text" minlength="4"></div>
+    <div class="actions"><button class="btn" onclick="submitForgot()">${t('pw.submit')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function submitForgot(){
+  const email=$('pfEmail').value.trim(),phone=$('pfPhone').value.trim(),np=$('pfNew').value;
+  if(!email||!phone||np.length<4){toast(t('pw.errFill'),true);return}
+  const r=await post('/api/password/forgot',{email,phone,new_password:np});
+  if(r&&r.ok){closeModal();toast(t('pw.done'));authTab('login')}
+  else toast(r?r.error:t('pw.fail'),true);
+}
+function openChangePw(){
+  openModal(`<h2>${t('pw.titleC')}</h2>
+    <div class="field"><label>${t('pw.old')}</label><input id="pcOld" type="password"></div>
+    <div class="field"><label>${t('pw.new')}</label><input id="pcNew" type="text" minlength="4"></div>
+    <div class="field"><label>${t('pw.confirm')}</label><input id="pcNew2" type="text" minlength="4"></div>
+    <div class="actions"><button class="btn" onclick="submitChangePw()">${t('pw.submit')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function submitChangePw(){
+  const o=$('pcOld').value,n=$('pcNew').value,n2=$('pcNew2').value;
+  if(!o||n.length<4){toast(t('pw.errFill'),true);return}
+  if(n!==n2){toast(t('pw.mismatch'),true);return}
+  const r=await post('/api/password/change',{user_id:session.user_id,old_password:o,new_password:n});
+  if(r&&r.ok){closeModal();toast(t('pw.done'))}
+  else toast(r?r.error:t('pw.fail'),true);
+}
+let editingProfile=null;
+function profileForm(p){
+  editingProfile=p?p.id:null;
+  openModal(`<h2>${p?t('np.edit'):t('np.title')}</h2>
+    <div class="field"><label>${t('np.name')}</label><input id="npName" maxlength="100" value="${p?String(p.profile_name||'').replace(/"/g,'&quot;'):''}"></div>
+    <div class="field"><label>${t('np.mode')}</label><select id="npGroup">
+      <option value="adult"${p&&p.age_group==='adult'?' selected':''}>${t('grp.adult')}</option>
+      <option value="child"${p&&p.age_group==='child'?' selected':''}>${t('grp.child')}</option>
+      <option value="senior"${p&&p.age_group==='senior'?' selected':''}>${t('grp.senior')}</option></select></div>
+    <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4" placeholder="${p&&p.pin_security?'••••':'—'}"></div>
     <div class="actions"><button class="btn" onclick="saveProfile()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function createProfile(){ profileForm(null); }
+async function editProfileById(id){
+  const p=await api('/api/crud/user_profiles/'+id);
+  if(p)profileForm(p);else toast(t('serverDown'),true);
+}
+async function manageProfiles(){
+  const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
+  const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
+  const lbl=g=>t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));
+  const rows=profiles.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
+    <span style="font-size:20px">${emo(p.age_group)}</span>
+    <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${p.profile_name||lbl(p.age_group)}</div>
+    <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒 PIN':''}</div></div>
+    <button class="btn ghost sm" onclick="editProfileById(${p.id})">${t('pm.edit')}</button>
+    <button class="btn ghost sm" onclick="delProfile(${p.id})" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
+  openModal(`<h2>${t('pm.title')}</h2>
+    <p class="sub" style="margin-bottom:8px">${t('pm.hint')}</p>
+    ${rows||'<p class="sub">'+t('picker.empty')+'</p>'}
+    <div class="actions"><button class="btn" onclick="profileForm(null)">${t('np.add')}</button><button class="btn ghost" onclick="closeModal()">${t('m.close')}</button></div>`);
+}
+async function delProfile(id){
+  if(!confirm(t('pm.delConfirm')))return;
+  const r=await api('/api/crud/user_profiles/'+id,{method:'DELETE'});
+  if(r&&(r.ok||r.ok===undefined)){DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('m.deleted'));}
+  else toast(t('delFail'),true);
 }
 async function saveProfile(){
   const name=$('npName').value.trim();if(!name){toast(t('np.nameReq'),true);return}
   const pin=$('npPin').value;
+  if(editingProfile){
+    const data={profile_name:name,age_group:$('npGroup').value};
+    if(pin)data.pin_security=pin.slice(0,4);
+    const r=await api('/api/crud/user_profiles/'+editingProfile,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(r&&(r.ok||r.ok===undefined)){closeModal();DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('np.done'));}
+    else toast(t('saveFail'),true);
+    return;
+  }
   const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
   if(pin)data.pin_security=pin.slice(0,4);
   const r=await post('/api/crud/user_profiles',data);
@@ -429,12 +520,18 @@ async function submitPin(){
   else $('pinErr').textContent=r.error||t('pin.wrong');
 }
 function enterApp(p){
-  profile=p;S.set('kita_profile',p);
+  // merge settings.rules dari row profil lengkap (picker hanya kirim id/name/group)
+  const full=(DB._profiles||[]).find(x=>x.id===p.id);
+  profile={...p,settings:full?.settings||p.settings||{}};
+  S.set('kita_profile',profile);
   document.body.className='';
   $('picker').classList.add('hidden');$('app').classList.remove('hidden');
   $('whoName').textContent=p.name;
   $('whoMode').textContent=p.age_group==='senior'?t('mode.eyang'):p.age_group==='child'?t('mode.junior'):t('mode.pro');
-  if(p.age_group==='senior')$('sosFab').classList.remove('hidden');else $('sosFab').classList.add('hidden');
+  const sosOk = can('sos') && (profile.age_group==='senior' || profile.age_group==='adult');
+  if(sosOk)$('sosFab').classList.remove('hidden');else $('sosFab').classList.add('hidden');
+  const allowed=(NAV[profile.age_group]||NAV.adult).filter(tb=>can(tb[0]));
+  if(!allowed.some(tb=>tb[0]===currentTab))currentTab=allowed[0]?.[0]||'dashboard';
   buildNav();loadData();updateSyncDot();syncNow();
 }
 function switchProfile(){S.set('kita_profile',null);location.reload()}
@@ -446,8 +543,16 @@ const NAV={
   child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['help','❓','nav.help']],
   senior:[['home','🏠','nav.home'],['family','👨‍👩‍👧','nav.family']]
 };
+// Rules per profil (diatur parent -> disimpan di user_profiles.settings.rules)
+// key = nav tab / fitur; default semua boleh. adult juga bisa 'sos'.
+function can(f){
+  const r=(profile&&profile.settings&&profile.settings.rules)||{};
+  return r[f]!==false;
+}
 function buildNav(){
-  const tabs=NAV[profile.age_group]||NAV.adult;
+  let tabs=NAV[profile.age_group]||NAV.adult;
+  tabs=tabs.filter(tb=>can(tb[0])); // rules per profil dari parent
+  if(!tabs.length)tabs=[NAV[profile.age_group]?.[0]||NAV.adult[0]];
   $('sideNav').innerHTML=tabs.map(tb=>`<button class="${tb[0]===currentTab?'on':''}" onclick="go('${tb[0]}')"><span class="ic">${tb[1]}</span>${t(tb[2])}</button>`).join('');
   $('sideFoot').textContent=profile.age_group==='senior'?t('mode.eyang'):profile.age_group==='child'?t('mode.junior'):t('mode.pro');
 }
@@ -461,6 +566,7 @@ async function loadData(){
     api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
     api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles')]);
   DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[]};
+  if(profile){const full=DB._profiles.find(x=>x.id===profile.id);if(full)profile={...profile,settings:full.settings||{}};}
   render();
 }
 const fmt=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
@@ -492,16 +598,23 @@ function render(){
 }
 function renderAdDash(){
   const tx=myTx(),month=monthStr();
-  const exp=tx.filter(t=>(t.transaction_date||'').startsWith(month)&&t.transaction_type!=='income').reduce((a,t)=>a+Number(t.amount||0),0);
+  const expTx=tx.filter(t=>(t.transaction_date||'').startsWith(month)&&t.transaction_type!=='income');
+  const exp=expTx.reduce((a,t)=>a+Number(t.amount||0),0);
   const inc=tx.filter(t=>t.transaction_type==='income'&&(t.transaction_date||'').startsWith(month)).reduce((a,t)=>a+Number(t.amount||0),0);
   const pending=DB.medication_logs.filter(l=>l.status==='pending').length;
   const activeRem=DB.reminders.filter(r=>r.is_active!==false).length;
+  // top kategori pengeluaran bulan ini
+  const cats={};
+  expTx.forEach(t=>{const c=t.category||'Lainnya';cats[c]=(cats[c]||0)+Number(t.amount||0)});
+  const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const catMax=topCat.length?topCat[0][1]:1;
+  const CAT_COLORS=['#6366f1','#8b5cf6','#ec4899','#f59e0b','#14b8a6'];
   $('view').innerHTML=`
     <div class="grid c4" style="margin-bottom:22px">
-      <div class="stat"><div class="ic">💸</div><div class="lbl">${t('a.expMonth')}</div><div class="val" style="color:var(--bad)">${fmt(exp)}</div></div>
-      <div class="stat"><div class="ic">📈</div><div class="lbl">${t('a.income')}</div><div class="val" style="color:var(--ok)">${fmt(inc)}</div></div>
-      <div class="stat"><div class="ic">🧾</div><div class="lbl">${t('a.net')}</div><div class="val">${fmt(inc-exp)}</div></div>
-      <div class="stat"><div class="ic">🧮</div><div class="lbl">${t('a.totalTx')}</div><div class="val">${tx.length}</div></div>
+      <div class="stat" style="--acc:#ef4444;--acc-soft:#fef2f2"><div class="ic">💸</div><div class="lbl">${t('a.expMonth')}</div><div class="val" style="color:var(--bad)">${fmt(exp)}</div></div>
+      <div class="stat" style="--acc:#22c55e;--acc-soft:#ecfdf5"><div class="ic">📈</div><div class="lbl">${t('a.income')}</div><div class="val" style="color:var(--ok)">${fmt(inc)}</div></div>
+      <div class="stat" style="--acc:#6366f1;--acc-soft:#eef2ff"><div class="ic">🧾</div><div class="lbl">${t('a.net')}</div><div class="val">${fmt(inc-exp)}</div></div>
+      <div class="stat" style="--acc:#f59e0b;--acc-soft:#fffbeb"><div class="ic">🧮</div><div class="lbl">${t('a.totalTx')}</div><div class="val">${tx.length}</div></div>
     </div>
     <div class="dash-grid">
       <div>
@@ -515,6 +628,11 @@ function renderAdDash(){
         </div>
         <div class="card" style="margin-top:16px"><h3>${t('a.lastTx')}</h3>
           ${tx.slice(0,8).map(r=>rowTx(r,true)).join('')||'<div class="empty"><span class="eic">🧾</span>'+t('a.noTx')+'</div>'}
+        </div>
+        <div class="card" style="margin-top:16px"><h3>${t('a.topCat')}</h3>
+          ${topCat.map((c,i)=>`<div style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><b>${esc(c[0])}</b><span style="color:var(--mut)">${fmt(c[1])}</span></div>
+            <div class="bar" style="margin:0"><i style="width:${Math.round(c[1]/catMax*100)}%;background:${CAT_COLORS[i%5]}"></i></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>'}
         </div>
       </div>
       <div>
@@ -587,7 +705,17 @@ function renderAdFin(){
 }
 let FIN_FILTER='';
 function renderAdFamily(){
+  const fams=(DB._profiles||[]).filter(p=>p.user_id===session.user_id);
+  const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
+  const acts=[['task','📝','fam.task'],['schedule','📅','fam.sched'],['med','💊','fam.med'],['remind','⏰','fam.remind'],['rules','⚙️','fam.rules']];
   $('view').innerHTML=`<div class="page-title">${t('a.monitor')}</div><div class="page-sub">${t('picker.sub')}</div>
+    <div class="card" style="margin-bottom:16px"><h3>👨‍👩‍👧 ${t('fam.manage')}</h3>
+      ${fams.map(p=>`<div class="row-card" style="margin-top:10px"><div class="ic">${emo(p.age_group)}</div>
+        <div class="tx"><b>${esc(p.profile_name||p.id)}</b><span>${t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult'))}${p.pin_security?' · 🔒':''}</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          ${acts.map(a=>`<button class="btn ghost sm" onclick="famForm('${a[0]}',${p.id})">${a[1]} ${t(a[2])}</button>`).join('')}
+        </div></div>`).join('')||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>'}
+      <p class="sub" style="margin-top:10px">${t('fam.hint')}</p></div>
     <div id="famBox"><div class="empty"><span class="eic">⏳</span>${t('a.loading')}</div></div>
     <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>`;
   const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
@@ -611,6 +739,80 @@ function renderAdFamily(){
   if(!childProfiles.length)$('famBox').innerHTML='<div class="empty"><span class="eic">🧒</span>'+t('a.noKid')+'</div>';
   const childLocs=DB.user_locations.filter(l=>childProfiles.some(p=>p.id===l.profile_id)).slice(0,8);
   $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</b><span>${esc((l.captured_at||'').slice(0,16))} • ${t('a.battery')} ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>';
+}
+/* ---- family management: parent creates tasks/schedules/meds/reminders & rules ---- */
+const FAM_FORMS={
+  task:{table:'todo_tasks',title:'fam.task',fields:[
+    ['task_title','text','fam.taskTitle',1],['task_description','text','fam.taskDesc',0],
+    ['category','text','fam.cat',0],['priority','select','fam.prio',['LOW','MEDIUM','HIGH']],
+    ['due_date','dt','fam.due',0]]},
+  schedule:{table:'child_schedules',title:'fam.sched',fields:[
+    ['activity_name','text','fam.actName',1],['day_of_week','text','fam.day',['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu']],
+    ['start_time','time','fam.from',0],['end_time','time','fam.to',0],
+    ['activity_type','text','fam.actType',0],['notes','text','fam.notes',0]]},
+  med:{table:'medications',title:'fam.med',fields:[
+    ['medication_name','text','fam.medName',1],['dosage_instructions','text','fam.dosage',0],
+    ['schedule_times','text','fam.schedTimes',0],['repeat_days','text','fam.repeat',['ALL','EVERYDAY','WEEKDAYS','MON,TUE,WED,THU,FRI']],
+    ['remaining_stock','number','fam.stock',0]]},
+  remind:{table:'reminders',title:'fam.remind',fields:[
+    ['title','text','fam.remTitle',1],['reminder_time','time','fam.time',1],
+    ['repeat_days','text','fam.repeat',['ALL','EVERYDAY','WEEKDAYS','MON,TUE,WED,THU,FRI']]]},
+};
+function famProfileOpts(sel){
+  return (DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>
+    `<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.profile_name||('#'+p.id))} — ${t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult'))}</option>`).join('');
+}
+function famForm(kind,pid){
+  if(kind==='rules'){openRules(pid);return}
+  const f=FAM_FORMS[kind];if(!f)return;
+  const fields=f.fields.map(([name,ty,key,opt])=>{
+    let inp;
+    if(ty==='select')inp=`<select id="ff_${name}">${opt.map(o=>`<option>${o}</option>`).join('')}</select>`;
+    else if(Array.isArray(opt))inp=`<input id="ff_${name}" list="dl_${name}" placeholder="${opt.slice(0,3).join(', ')}…"><datalist id="dl_${name}">${opt.map(o=>`<option value="${o}">`).join('')}</datalist>`;
+    else inp=`<input id="ff_${name}" type="${ty==='dt'?'datetime-local':ty==='time'?'time':ty==='number'?'number':'text'}">`;
+    return `<div class="field"><label>${t(key)}${name==='task_title'||name==='medication_name'||name==='title'||name==='reminder_time'||name==='activity_name'?' *':''}</label>${inp}</div>`;
+  }).join('');
+  openModal(`<h2>${t(f.title)}</h2>
+    <div class="field"><label>${t('fam.for')}</label><select id="ff_profile_id">${famProfileOpts(pid)}</select></div>
+    ${fields}
+    <div class="actions"><button class="btn" onclick="saveFamForm('${kind}')">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function saveFamForm(kind){
+  const f=FAM_FORMS[kind];const data={profile_id:Number($('ff_profile_id').value)};
+  for(const [name] of f.fields){
+    const el=$('ff_'+name);if(!el)continue;
+    let v=el.value.trim();if(v==='')continue;
+    if(name==='due_date')v=v.replace('T',' ')+':00';
+    data[name]=v;
+  }
+  const r=await post('/api/crud/'+f.table,data);
+  if(r&&(r.ok||r.ok===undefined)){closeModal();loadData();toast(t('np.done'));}
+  else toast(t('saveFail'),true);
+}
+async function openRules(pid){
+  const p=(DB._profiles||[]).find(x=>x.id===pid);if(!p)return;
+  const g=p.age_group||'adult';
+  const tabs=(NAV[g]||NAV.adult).slice(1); // tab pertama = landing, selalu aktif
+  const rules=(p.settings&&p.settings.rules)||{};
+  const boxes=tabs.map(tb=>`<label style="display:flex;gap:8px;align-items:center;padding:8px 0;font-size:14px">
+    <input type="checkbox" id="rl_${tb[0]}" ${rules[tb[0]]!==false?'checked':''}> ${t(tb[2])}</label>`).join('');
+  const sosBox=(g!=='child')?`<label style="display:flex;gap:8px;align-items:center;padding:8px 0;font-size:14px">
+    <input type="checkbox" id="rl_sos" ${rules.sos!==false?'checked':''}> ${t('fam.sos')}</label>`:'';
+  openModal(`<h2>${t('fam.rulesTitle')}</h2>
+    <p class="sub" style="margin-bottom:10px">${esc(p.profile_name||'')} — ${t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'))}</p>
+    ${boxes}${sosBox}
+    <div class="actions"><button class="btn" onclick="saveRules(${pid})">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function saveRules(pid){
+  const p=(DB._profiles||[]).find(x=>x.id===pid);if(!p)return;
+  const g=p.age_group||'adult';
+  const rules={...(p.settings?.rules||{})};
+  (NAV[g]||NAV.adult).slice(1).forEach(tb=>{rules[tb[0]]=$('rl_'+tb[0]).checked});
+  const sosEl=$('rl_sos');if(sosEl)rules.sos=sosEl.checked;
+  const settings={...(p.settings||{}),rules};
+  const r=await api('/api/crud/user_profiles/'+pid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings})});
+  if(r&&(r.ok||r.ok===undefined)){p.settings=settings;profile={...profile,settings:profile.id===pid?settings:profile.settings};closeModal();toast(t('np.done'));}
+  else toast(t('saveFail'),true);
 }
 function renderAdTools(){
   api('/api/usage?user_id='+session.user_id).then(u=>{

@@ -136,9 +136,9 @@ body.dark .btn-danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-bottom:26px}
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
 .stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
-.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad)}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--acc,var(--grad))}
 .stat .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.stat .ic{width:40px;height:40px;border-radius:11px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}
+.stat .ic{width:40px;height:40px;border-radius:11px;background:var(--acc-soft,var(--primary-soft));color:var(--acc,var(--primary));display:flex;align-items:center;justify-content:center}
 .stat .ic svg{width:19px;height:19px}
 .stat .tag{font-size:10.5px;font-weight:700;color:var(--success);background:rgba(16,185,129,.12);padding:3px 9px;border-radius:999px}
 .stat h3{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
@@ -394,11 +394,12 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
         <div id="stats" class="stats"></div>
         <div class="chart-grid">
           <div class="card"><h3><svg><use href="#i-chart"/></svg><span data-i18n="chart.title">Transaksi per Tanggal</span><svg style="margin-left:auto" viewBox="0 0 24 24"><use href="#i-coins"/></svg></h3><canvas id="histChart" height="150"></canvas></div>
+          <div class="card"><h3><svg><use href="#i-coins"/></svg><span data-i18n="dash.recent">Transaksi Terbaru</span></h3><div id="recentTx"></div></div>
         </div>
       </div>
 
       <div id="users" class="page">
-        <div class="page-header"><div><h1><span class="picon"><svg><use href="#i-users"/></svg></span>Users</h1><p>Kelola akun pengguna aplikasi</p></div><div class="page-actions"><button class="btn btn-primary" onclick="openModal('users', null)"><svg><use href="#i-plus"/></svg>Tambah User</button></div></div>
+        <div class="page-header"><div><h1><span class="picon"><svg><use href="#i-users"/></svg></span>Users</h1><p>Kelola akun pengguna aplikasi</p></div><div class="page-actions"><button class="btn btn-ghost" onclick="openResetModal()"><svg><use href="#i-lock"/></svg><span data-i18n="pw.resetBtn">Reset Password</span></button><button class="btn btn-primary" onclick="openModal('users', null)"><svg><use href="#i-plus"/></svg>Tambah User</button></div></div>
         <div id="usersTable"></div>
       </div>
       <div id="user_profiles" class="page">
@@ -502,6 +503,25 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
   </div>
 </div>
 
+<!-- Reset Password Modal -->
+<div id="pwModal" class="modal">
+  <div class="modal-backdrop" onclick="closeResetModal()"></div>
+  <div class="modal-content" style="max-width:400px">
+    <div class="modal-head">
+      <h3><span class="picon"><svg><use href="#i-lock"/></svg></span><span data-i18n="pw.title">Reset Password User</span></h3>
+      <button class="close-btn" onclick="closeResetModal()">&times;</button>
+    </div>
+    <div class="form-grid" style="display:block">
+      <div class="form-group"><label>Email</label><input id="pwEmail" type="email" placeholder="user@email.com"></div>
+      <div class="form-group"><label data-i18n="pw.new">Password Baru</label><input id="pwNew" type="text" minlength="4" placeholder="Min. 4 karakter"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeResetModal()" data-i18n="cancel">Batal</button>
+      <button class="btn btn-primary" onclick="doReset()"><svg><use href="#i-check"/></svg><span data-i18n="pw.submit">Reset</span></button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 let token = null;
@@ -540,6 +560,7 @@ id:{
  'edit':'Edit','add':'Tambah','save':'Simpan','cancel':'Batal','del':'Hapus','actions':'Aksi',
  'empty':'Belum ada data','saved':'Data berhasil disimpan','deleted':'Data berhasil dihapus',
  'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?','required':'Field bertanda * wajib diisi',
+ 'pw.resetBtn':'Reset Password','pw.title':'Reset Password User','pw.new':'Password Baru','pw.submit':'Reset','pw.err':'Isi email & password baru (min 4)','pw.done':'Password berhasil direset','pw.fail':'Reset gagal',
  'notif':'Notifikasi & Alerts','noNotif':'Tidak ada notifikasi','notifDef':'Notifikasi',
  'loginFail':'Login gagal','serverDown':'Server tidak tersedia. Jalankan backend.',
  'theme':'Ganti tema','menu':'Menu','logout':'Keluar','bell':'Notifikasi','lang':'Bahasa',
@@ -548,7 +569,7 @@ id:{
  'login.f1':'Manajemen pengguna & perangkat','login.f2':'Pelacakan keuangan real-time','login.f3':'Lokasi & zona aman anak',
  'login.welcome':'Selamat datang','login.sub':'Masuk untuk mengelola semua data aplikasi','login.btn':'Masuk',
  'login.demo':'Kredensial demo — <b>admin</b> / <b>admin123</b>',
- 'chart.title':'Transaksi per Tanggal',
+ 'chart.title':'Transaksi per Tanggal','dash.recent':'Transaksi Terbaru',
  'rep.finance':'Keuangan','rep.med':'Kepatuhan Obat','rep.child':'Aktivitas Anak','rep.mrr':'MRR','rep.health':'Kesehatan Sistem','rep.feat':'Popularitas Fitur',
  'st.users.t':'Pengguna','st.users.s':'vs bulan lalu','st.users.c':'+12%',
  'st.transactions.t':'Transaksi','st.transactions.s':'vs bulan lalu','st.transactions.c':'+8%',
@@ -581,6 +602,7 @@ en:{
  'edit':'Edit','add':'Add','save':'Save','cancel':'Cancel','del':'Delete','actions':'Actions',
  'empty':'No data yet','saved':'Data saved successfully','deleted':'Data deleted successfully',
  'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?','required':'Fields marked * are required',
+ 'pw.resetBtn':'Reset Password','pw.title':'Reset User Password','pw.new':'New Password','pw.submit':'Reset','pw.err':'Enter email & new password (min 4)','pw.done':'Password reset successfully','pw.fail':'Reset failed',
  'notif':'Notifications & Alerts','noNotif':'No notifications','notifDef':'Notification',
  'loginFail':'Login failed','serverDown':'Server unavailable. Start the backend.',
  'theme':'Toggle theme','menu':'Menu','logout':'Logout','bell':'Notifications','lang':'Language',
@@ -589,7 +611,7 @@ en:{
  'login.f1':'User & device management','login.f2':'Real-time financial tracking','login.f3':'Child location & safe zones',
  'login.welcome':'Welcome back','login.sub':'Sign in to manage all app data','login.btn':'Sign in',
  'login.demo':'Demo credentials — <b>admin</b> / <b>admin123</b>',
- 'chart.title':'Transactions by Date',
+ 'chart.title':'Transactions by Date','dash.recent':'Recent Transactions',
  'rep.finance':'Finance','rep.med':'Medication Compliance','rep.child':'Child Activity','rep.mrr':'MRR','rep.health':'System Health','rep.feat':'Feature Popularity',
  'st.users.t':'Users','st.users.s':'vs last month','st.users.c':'+12%',
  'st.transactions.t':'Transactions','st.transactions.s':'vs last month','st.transactions.c':'+8%',
@@ -640,10 +662,10 @@ const PAGE_META = {
   apps_versions:{t:'pg.apps_versions.t',s:'sec.system',i:'i-box'},backend_versions:{t:'pg.backend_versions.t',s:'sec.system',i:'i-database'}
 };
 const STAT_META = {
-  users:{t:'st.users.t',i:'i-users',c:'st.users.c',s:'st.users.s'},
-  transactions:{t:'st.transactions.t',i:'i-coins',c:'st.transactions.c',s:'st.transactions.s'},
-  medications:{t:'st.medications.t',i:'i-pill',c:'st.medications.c',s:'st.medications.s'},
-  child_schedules:{t:'st.child_schedules.t',i:'i-baby',c:'st.child_schedules.c',s:'st.child_schedules.s'}
+  users:{t:'st.users.t',i:'i-users',c:'st.users.c',s:'st.users.s',col:'#6366f1',soft:'#eef2ff'},
+  transactions:{t:'st.transactions.t',i:'i-coins',c:'st.transactions.c',s:'st.transactions.s',col:'#f59e0b',soft:'#fffbeb'},
+  medications:{t:'st.medications.t',i:'i-pill',c:'st.medications.c',s:'st.medications.s',col:'#22c55e',soft:'#ecfdf5'},
+  child_schedules:{t:'st.child_schedules.t',i:'i-baby',c:'st.child_schedules.c',s:'st.child_schedules.s',col:'#ec4899',soft:'#fdf2f8'}
 };
 
 function icon(id, style){return '<svg'+(style?' style="'+style+'"':'')+'><use href="#'+id+'"/></svg>';}
@@ -726,9 +748,11 @@ async function api(path, opts = {}) {
   return r.json();
 }
 
+// Kolom teknis yang disembunyikan dari tabel & form agar tampilan simple
+const HIDDEN_COLS = new Set(['id','created_at','updated_at','last_modified_at','password_hash','version']);
 function colsOf(rows) {
   if (!rows || !rows.length) return [];
-  return Object.keys(rows[0]).filter(c => c !== 'id');
+  return Object.keys(rows[0]).filter(c => !HIDDEN_COLS.has(c));
 }
 function isBoolish(col, sample){
   if (typeof sample === 'boolean') return true;
@@ -736,6 +760,7 @@ function isBoolish(col, sample){
 }
 // Pilih jenis input form berdasarkan tipe kolom DB / nama kolom
 function fieldType(c, ctype, sampleVal, isObj, dvals){
+  if (ctype === 'password' || c === 'password' || c === 'password_hash') return 'password';
   if (isObj || /json/.test(ctype)) return 'long';
   if (ctype === 'text' || /description|notes|message|content|body|address|config_value|features|raw_ocr_text/i.test(c)) return 'long';
   if (ctype === 'boolean' || isBoolish(c, sampleVal)) return 'bool';
@@ -821,16 +846,19 @@ async function renderTable(table) {
   if (el) el.innerHTML = tableHtml(rows, table);
 }
 
-async function loadAll() {
+async function loadTables() {
   const tables = ['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions'];
   await Promise.all(tables.map(t => loadTable(t).then(() => renderTable(t))));
+}
 
+// Refresh semua bagian turunan (stats, chart, recent tx, reports, notif)
+async function refreshDerived() {
   // stats
   const stats = document.getElementById('stats');
   stats.innerHTML = Object.keys(STAT_META).map(k => {
     const m = STAT_META[k];
     const n = (window['_' + k] || []).length;
-    return '<div class="stat"><div class="top"><div class="ic">'+icon(m.i)+'</div><span class="tag">'+t(m.c)+'</span></div>'+
+    return '<div class="stat" style="--acc:'+m.col+';--acc-soft:'+m.soft+'"><div class="top"><div class="ic">'+icon(m.i)+'</div><span class="tag">'+t(m.c)+'</span></div>'+
       '<h3>'+t(m.t)+'</h3><div class="val">'+n+'</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">'+t(m.s)+'</div></div>';
   }).join('');
 
@@ -843,13 +871,28 @@ async function loadAll() {
   const gridC = dark ? 'rgba(148,163,184,.1)' : 'rgba(100,116,139,.12)';
   const tickC = dark ? '#94a3b8' : '#6b7280';
   const cols = ['#ef4444','#22c55e','#3b82f6','#f59e0b'];
-  new Chart(document.getElementById('histChart'), {
+  if (window._histChart) { window._histChart.destroy(); window._histChart = null; }
+  window._histChart = new Chart(document.getElementById('histChart'), {
     type: 'line',
     data: { labels, datasets: ['expense','income','bill','receipt'].map((t,i)=>({ label:t, data:labels.map(l=>byDate[l][t]||0), borderColor:cols[i], backgroundColor:cols[i]+'22', fill:true, tension:.4, pointRadius:3, pointHoverRadius:6 })) },
     options: { responsive:true, interaction:{mode:'index',intersect:false},
       plugins:{ legend:{position:'bottom',labels:{color:tickC,usePointStyle:true,font:{family:'Inter'}}} },
       scales:{ x:{grid:{color:gridC},ticks:{color:tickC}}, y:{grid:{color:gridC},ticks:{color:tickC}} } }
   });
+
+  // recent transactions card
+  const rt = document.getElementById('recentTx');
+  if (rt) {
+    const rec = (window._transactions || []).slice(0, 7);
+    rt.innerHTML = rec.length ? rec.map(r => {
+      const inc = r.transaction_type === 'income';
+      return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)">'+
+        '<div style="width:32px;height:32px;border-radius:9px;background:'+(inc?'#ecfdf5':'#fef2f2')+';display:flex;align-items:center;justify-content:center;font-size:14px">'+(inc?'📈':'🧾')+'</div>'+
+        '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+String(r.merchant_name||r.transaction_type||'-')+'</div>'+
+        '<div style="font-size:11px;color:var(--muted)">'+String(r.transaction_date||'').slice(0,10)+'</div></div>'+
+        '<div style="font-size:13px;font-weight:800;color:'+(inc?'var(--success)':'var(--danger)')+'">'+(inc?'+':'−')+' '+Number(r.amount||0).toLocaleString('id-ID')+'</div></div>';
+    }).join('') : '<div class="empty">'+t('empty')+'</div>';
+  }
 
   // reports
   const [fin, medrep, child, mrr, syshealth, featpop] = await Promise.all([api('/api/report/finance'), api('/api/report/medication'), api('/api/report/child'), api('/api/report/mrr'), api('/api/report/system_health'), api('/api/report/feature_popularity')]);
@@ -868,12 +911,22 @@ async function loadAll() {
   document.getElementById('bellDot').style.display = (hasUnread || (alerts||[]).length>0) ? 'block' : 'none';
 }
 
+async function loadAll() {
+  await loadTables();
+  await refreshDerived();
+}
+// Setelah CRUD: refresh tabel terkait + semua bagian turunan (stats/chart/report/notif)
+async function refreshAfterMutation(table) {
+  await loadTable(table);
+  renderTable(table);
+  refreshDerived();
+}
+
 async function delRow(table, id) {
   if (!confirm(t('delConfirm'))) return;
   const res = await api('/api/crud/' + table + '/' + id, { method: 'DELETE' });
   if (res && res.ok !== false) toast(t('deleted')); else toast(t('delFail'), true);
-  await loadTable(table);
-  renderTable(table);
+  refreshAfterMutation(table);
 }
 
 async function openModal(table, rowOrId) {
@@ -892,7 +945,7 @@ async function openModal(table, rowOrId) {
   // Metadata kolom (nama + tipe data) dari server — tetap akurat walau tabel kosong
   let colsMeta = null;
   try { const r = await api('/api/crud/' + table + '/columns'); if (r && r.columns) colsMeta = r.columns; } catch(e) {}
-  let cols = colsMeta ? colsMeta.map(c => c.name) : colsOf(rows.length ? rows : [{}]);
+  let cols = colsMeta ? colsMeta.map(c => c.name).filter(c => !HIDDEN_COLS.has(c)) : colsOf(rows.length ? rows : [{}]);
   if (!cols.length) cols = ['value'];
   // Nilai unik per kolom teks -> kandidat dropdown
   const distinct = {};
@@ -934,6 +987,8 @@ async function openModal(table, rowOrId) {
       body += lbl+'<input name="'+c+'" type="datetime-local" value="'+escAttr(String(val).replace(' ','T').slice(0,16))+'"'+attrs+'></div>';
     } else if (ft === 'long') {
       body += lbl+'<textarea name="'+c+'" rows="3"'+attrs+'>'+String(val).replace(/</g,'&lt;')+'</textarea></div>';
+    } else if (ft === 'password') {
+      body += lbl+'<input name="'+c+'" type="password" autocomplete="new-password" placeholder="'+(modalId?'kosongkan jika tidak diganti':'min. 4 karakter')+'"'+(modalId?'':' required')+'></div>';
     } else {
       const itype = ft === 'email' ? 'email' : ft === 'url' ? 'url' : 'text';
       body += lbl+'<input name="'+c+'" type="'+itype+'" value="'+escAttr(val)+'"'+attrs+'></div>';
@@ -946,6 +1001,20 @@ async function openModal(table, rowOrId) {
 function closeModal() {
   document.getElementById('modal').style.display = 'none';
   modalTable = null; modalId = null;
+}
+function openResetModal() {
+  document.getElementById('pwModal').style.display = 'flex';
+  document.getElementById('pwEmail').value = '';
+  document.getElementById('pwNew').value = '';
+}
+function closeResetModal() { document.getElementById('pwModal').style.display = 'none'; }
+async function doReset() {
+  const email = document.getElementById('pwEmail').value.trim();
+  const pass = document.getElementById('pwNew').value;
+  if (!email || pass.length < 4) { toast(t('pw.err'), true); return; }
+  const res = await api('/api/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, new_password: pass }) });
+  if (res && res.ok) { closeResetModal(); toast(t('pw.done')); }
+  else toast(t('pw.fail') + ': ' + (res ? res.error : 'network'), true);
 }
 async function saveModal() {
   const form = document.getElementById('modalForm');
@@ -971,9 +1040,9 @@ async function saveModal() {
   const path = '/api/crud/' + modalTable + (modalId ? '/' + modalId : '');
   const res = await api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   if (res && res.ok) {
+    const tbl = modalTable; // closeModal() me-reset modalTable — simpan dulu
     closeModal();
-    await loadTable(modalTable);
-    renderTable(modalTable);
+    refreshAfterMutation(tbl);
     toast(t('saved'));
   } else {
     toast(t('saveFail') + ': ' + (res ? JSON.stringify(res) : 'network error'), true);
@@ -988,6 +1057,9 @@ if (localStorage.getItem('kita_admin_auth')) {
   document.getElementById('app').classList.remove('hidden');
   loadAll();
 }
+// Auto-refresh tiap 30 detik selama tab terlihat (data selalu up-to-date)
+setInterval(() => { if (!document.hidden && localStorage.getItem('kita_admin_auth')) loadAll(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && localStorage.getItem('kita_admin_auth') && document.getElementById('app') && !document.getElementById('app').classList.contains('hidden')) loadAll(); });
 applyI18n();
 </script>
 </body>

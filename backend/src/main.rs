@@ -19,6 +19,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(|| async { Html(include_str!("../static/index.html")) }))
+        .route("/app", get(|| async { Html(include_str!("../static/app.html")) }))
         .route("/health", get(|| async { "ok" }))
         .route("/api/login", axum::routing::post(login))
         .route("/api/users", get(list_users))
@@ -515,4 +516,136 @@ async fn report_feature_popularity(axum::extract::State(s): axum::extract::State
     let rows = sqlx::query!("SELECT event_name, event_category, total_times_used, avg_usage_duration_sec FROM master.view_admin_feature_popularity").fetch_all(&s.pool).await.unwrap_or_default();
     let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"event":r.event_name,"category":r.event_category,"uses":r.total_times_used,"avg_duration":bd(r.avg_usage_duration_sec)})).collect();
     Json(serde_json::json!(v))
+}
+
+// ===================== CLIENT APP ENDPOINTS =====================
+
+// POST /api/profile/pin — verifikasi PIN ganti profil (alur_apps.md §4)
+async fn verify_pin(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let pid: i32 = body.get("profile_id").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    let pin = body.get("pin").and_then(|v| v.as_str()).unwrap_or("");
+    let row = sqlx::query!("SELECT pin_security FROM master.user_profiles WHERE id=$1", pid).fetch_optional(&s.pool).await.unwrap();
+    match row {
+        Some(r) => {
+            let stored = r.pin_security.unwrap_or_default();
+            if stored.is_empty() || stored == pin { Json(serde_json::json!({"ok":true})) }
+            else { Json(serde_json::json!({"ok":false,"error":"PIN salah"})) }
+        }
+        None => Json(serde_json::json!({"ok":false,"error":"profil tidak ditemukan"})),
+    }
+}
+
+// POST /api/sos — tombol darurat lansia: catat alert + kembalikan payload WhatsApp
+async fn sos(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let pid = body.get("profile_id").and_then(|v| v.as_i64()).map(|x| x as i32);
+    let lat = body.get("lat").and_then(|v| v.as_f64());
+    let lon = body.get("lon").and_then(|v| v.as_f64());
+    let note = body.get("note").and_then(|v| v.as_str()).unwrap_or("");
+    let pname = match pid {
+        Some(p) => sqlx::query_scalar!("SELECT profile_name FROM master.user_profiles WHERE id=$1", p).fetch_optional(&s.pool).await.unwrap().unwrap_or_else(|| "Pengguna".into()),
+        None => "Pengguna".into(),
+    };
+    let msg = format!("🚨 SOS! {} butuh bantuan darurat.{} Lokasi: {},{}. {}", pname,
+        if note.is_empty(){String::new()}else{format!(" Catatan: {}.",note)},
+        lat.map(|v|v.to_string()).unwrap_or("?".into()), lon.map(|v|v.to_string()).unwrap_or("?".into()),
+        "Segera hubungi!");
+    let wa = format!("https://wa.me/?text={}", urlencoding(&msg));
+    let _ = sqlx::query!("INSERT INTO master.notify_issue (title, message, level) VALUES ('SOS Darurat',$1,'err')",
+        format!("{} — {}", pname, note)).execute(&s.pool).await;
+    Json(serde_json::json!({"ok":true,"message":msg,"whatsapp_url":wa}))
+}
+fn urlencoding(s:&str)->String{ s.chars().map(|c| if c.is_ascii_alphanumeric()||"-_.~".contains(c){c.to_string()}else{format!("%{:02X}",c as u32)}).collect() }
+
+// POST /api/scam/check — deteksi pesan penipuan (feature.md anti-scam)
+async fn scam_check(axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+    let keywords = ["undian","menang","hadiah","transfer dulu","klik link","rekening panitia","biaya admin","dana darurat","rekening tujuan","kamu terpilih","promo spesial","jurus","spoof"]; 
+    let hits: Vec<&str> = keywords.iter().cloned().filter(|k| text.contains(k)).collect();
+    let score = (hits.len()*25).min(100);
+    let verdict = if score>=75 {"hampir pasti penipuan"} else if score>=50 {"sangat mencurigakan"} else if score>=25 {"perlu diwaspadai"} else {"tidak terdeteksi sebagai penipuan"};
+    Json(serde_json::json!({"ok":true,"score":score,"verdict":verdict,"matched":hits}))
+}
+
+// GET /api/bills/detect?user_id=N — deteksi tagihan berulang (feature.md auto-bill)
+async fn bills_detect(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let rows = sqlx::query!(
+        "SELECT merchant_name, amount, COUNT(*) AS occurrences, MIN(transaction_date) AS first_seen, MAX(transaction_date) AS last_seen \
+         FROM user_data.transactions WHERE user_id=$1 AND transaction_type IN ('bill','expense') AND merchant_name IS NOT NULL \
+         GROUP BY merchant_name, amount HAVING COUNT(*)>=2 ORDER BY occurrences DESC", uid)
+        .fetch_all(&s.pool).await.unwrap_or_default();
+    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({
+        "merchant":r.merchant_name,"amount":bd(Some(r.amount)),"occurrences":r.occurrences.unwrap_or(0),
+        "first":r.first_seen.map(|d|d.to_string()).unwrap_or_default(),"last":r.last_seen.map(|d|d.to_string()).unwrap_or_default(),
+        "suggest_reminder": r.occurrences.unwrap_or(0)>=2
+    })).collect();
+    Json(serde_json::json!(v))
+}
+
+// GET /api/export/finance?user_id=N — ekspor CSV untuk pajak/reimburse (feature.md)
+async fn export_finance(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> axum::response::Response {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let rows = sqlx::query!("SELECT transaction_date, transaction_type, category, merchant_name, amount, description FROM user_data.transactions WHERE user_id=$1 ORDER BY transaction_date DESC", uid)
+        .fetch_all(&s.pool).await.unwrap_or_default();
+    let mut csv = String::from("date,type,category,merchant,amount,description\n");
+    for r in rows {
+        csv.push_str(&format!("{},{},{},{},{},\"{}\"\n",
+            r.transaction_date.to_string(),
+            r.transaction_type, r.category.unwrap_or_default(), r.merchant_name.unwrap_or_default(),
+            bd(Some(r.amount)), r.description.unwrap_or_default().replace('"',"'")));
+    }
+    axum::response::Response::builder()
+        .header("content-type","text/csv; charset=utf-8")
+        .header("content-disposition","attachment; filename=\"kita-finance.csv\"")
+        .body(csv.into()).unwrap()
+}
+
+// GET /api/summary/child?profile_id=N&date=YYYY-MM-DD — ringkasan harian anak (feature.md family dashboard)
+async fn child_summary(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let pid: i32 = q.get("profile_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let date = q.get("date").and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| chrono::Utc::now().date_naive());
+    let tasks = sqlx::query!("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_completed) AS done FROM user_data.child_schedules WHERE profile_id=$1", pid)
+        .fetch_one(&s.pool).await.unwrap();
+    let todos = sqlx::query!("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_completed) AS done FROM user_data.todo_tasks WHERE profile_id=$1 AND (due_date::date = $2::date OR due_date IS NULL)", pid, date)
+        .fetch_one(&s.pool).await.unwrap();
+    let points = (tasks.done.unwrap_or(0) + todos.done.unwrap_or(0)) * 50;
+    let meds = sqlx::query!("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status='taken') AS taken FROM user_data.medication_logs WHERE profile_id=$1 AND scheduled_time::date=$2::date", pid, date)
+        .fetch_one(&s.pool).await.unwrap();
+    Json(serde_json::json!({
+        "schedule_total":tasks.total,"schedule_done":tasks.done,
+        "todo_total":todos.total,"todo_done":todos.done,
+        "points":points,
+        "meds_total":meds.total,"meds_taken":meds.taken
+    }))
+}
+
+// GET /api/usage?user_id=N — freemium limit: 20 scan/bulan (plan.md §6)
+async fn usage(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let scans: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM user_data.transactions WHERE user_id=$1 AND transaction_date >= date_trunc('month',NOW())", uid).fetch_one(&s.pool).await.unwrap_or(Some(0)).unwrap_or(0);
+    Json(serde_json::json!({"scans_this_month":scans,"limit":20,"remaining":(20-scans).max(0),"plan":"freemium"}))
+}
+
+// POST /api/upload — simpan gambar struk (body bytes, ?name= & content-type header)
+async fn upload(axum::extract::State(_s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>, body: axum::body::Bytes) -> Json<serde_json::Value> {
+    let name = q.get("name").cloned().unwrap_or_else(|| format!("upload-{}.bin", chrono::Utc::now().timestamp()));
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric()||"-_.".contains(c){c}else{'_'}).collect();
+    let dir = std::path::Path::new("backend/static/uploads");
+    let _ = std::fs::create_dir_all(dir);
+    let path = dir.join(&safe);
+    match std::fs::write(&path, &body) {
+        Ok(_) => Json(serde_json::json!({"ok":true,"url":format!("/uploads/{}",safe),"size":body.len()})),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    }
+}
+async fn serve_upload(axum::extract::Path(file): axum::extract::Path<String>) -> axum::response::Response {
+    let safe = file.chars().filter(|c| c.is_ascii_alphanumeric()||"-_.".contains(*c)).collect::<String>();
+    let path = format!("backend/static/uploads/{}", safe);
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let ct = if safe.ends_with(".png"){"image/png"}else if safe.ends_with(".webp"){"image/webp"}else{"application/octet-stream"};
+            axum::response::Response::builder().header("content-type",ct).body(bytes.into()).unwrap()
+        }
+        Err(_) => axum::response::Response::builder().status(404).body("not found".into()).unwrap(),
+    }
 }

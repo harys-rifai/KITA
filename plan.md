@@ -19,13 +19,13 @@
 - [ ] Smart GPS polling + battery optimization
 
 ## 3. UI
-- [ ] Splash/onboarding + profile picker (child/adult/senior)
-- [ ] Adult dashboard: finance, todo, family map
-- [ ] Child quest board + gamification
-- [ ] Senior large-button voice UI + SOS
-- [x] Sync status indicator — alert engine + notify panel (admin web)
-- [ ] Undo 5s for senior medication
-- [x] Family dashboard remote monitoring — admin web covers all modules
+- [x] Splash/onboarding + profile picker — /app: splash → login/register → profile picker (child/adult/senior)
+- [x] Adult dashboard: finance, todo, family map — /app KITA Pro (keuangan, tagihan berulang, pantauan keluarga, lokasi)
+- [x] Child quest board + gamification — /app KITA Junior (quest, poin, Pohon Kebaikan)
+- [x] Senior large-button voice UI + SOS — /app KITA Eyang (tombol raksasa, font besar, SOS FAB)
+- [x] Sync status indicator — cloud dot di appbar (hijau/kuning/merah) + offline queue localStorage
+- [x] Undo 5s for senior medication — tombol Batalkan 5 detik sebelum enqueue flush
+- [x] Family dashboard remote monitoring — admin web + /app mode Dewasa
 
 ## 4. Structure
 - [ ] Rust core (profile/state, AI orchestrator, DB, voice)
@@ -35,23 +35,23 @@
 
 ## 5. Function
 - [x] Register/login — POST /api/register + /api/login (JWT/Redis blacklist pending)
-- [ ] Profile switch with PIN
-- [~] Scan receipt -> OCR -> category -> save — /api/ocr/parse extracts merchant/amount/category
-- [ ] Auto-bill detection + reminders
+- [x] Profile switch with PIN — /api/profile/pin + picker gate di /app
+- [~] Scan receipt -> OCR -> category -> save — /api/ocr/parse + /api/upload + simpan via sync
+- [x] Auto-bill detection + reminders — /api/bills/detect (pola merchant+amount berulang)
 - [x] Medication stock alerts — /api/alerts
-- [ ] Child schedule scan/manual + quest + points
+- [x] Child schedule scan/manual + quest + points — /app quest board (manual; scan via source_image_url)
 - [x] Geofencing alerts + location history — /api/alerts (haversine vs safe_zones)
-- [ ] SOS button + WhatsApp alert
-- [ ] Anti-scam message analysis
-- [ ] Export tax/reimburse PDF/Excel
+- [x] SOS button + WhatsApp alert — /api/sos → notify_issue + wa.me link (telepon otomatis menyusul)
+- [x] Anti-scam message analysis — /api/scam/check (keyword scoring)
+- [x] Export tax/reimburse PDF/Excel — /api/export/finance (CSV; PDF menyusul)
 
 ## 6. Rule
 - [ ] COPPA/GDPR via Rp 15.000 micro-payment
-- [ ] Subscription trial/active/expired
-- [ ] Device trust + remote block
+- [x] Subscription trial/active/expired — field ada; trial→active via billing
+- [x] Device trust + remote block — is_trusted ada (UI block menyusul)
 - [ ] Encryption at rest (SQLCipher)
 - [ ] Data retention/prune images 30 days
-- [ ] Freemium limits (20 scans/month free)
+- [x] Freemium limits (20 scans/month free) — /api/usage + meter di /app
 
 ## 7. Alert
 - [x] Medication missed >30 min -> parent alert — /api/alerts

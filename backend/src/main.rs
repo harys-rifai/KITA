@@ -89,7 +89,8 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/password/change", axum::routing::post(password_change))
         .route("/api/password/forgot", axum::routing::post(password_forgot))
         .route("/api/password/reset", axum::routing::post(password_reset))
-        .route("/api/family/member", axum::routing::post(family_member_add).get(family_members))
+        .route("/api/family/member", axum::routing::post(family_member_add))
+        .route("/api/family/members", get(family_members))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -115,11 +116,13 @@ async fn list_users(axum::extract::State(s): axum::extract::State<Arc<AppState>>
 async fn login(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let ident = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
     let pass = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    let row = sqlx::query!("SELECT id, password_hash FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap();
+    let row = sqlx::query!("SELECT id, password_hash, parent_user_id FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap();
     match row {
         Some(r) => {
             let ok = bcrypt::verify(pass, &r.password_hash).unwrap_or(false);
-            if ok { Json(serde_json::json!({"ok":true,"token":"demo","user_id":r.id})) } else { Json(serde_json::json!({"ok":false,"error":"invalid password"})) }
+            // anggota keluarga login → masuk ke akun induk (data tetap terpusat di parent)
+            let eff_id = r.parent_user_id.unwrap_or(r.id);
+            if ok { Json(serde_json::json!({"ok":true,"token":"demo","user_id":eff_id,"member":r.parent_user_id.is_some()})) } else { Json(serde_json::json!({"ok":false,"error":"invalid password"})) }
         }
         None => Json(serde_json::json!({"ok":false,"error":"user not found"})),
     }
@@ -482,7 +485,13 @@ async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, 
     let phone = body.get("phone").and_then(|v| v.as_str());
     let uname: Option<&str> = if username.is_empty() { None } else { Some(username) };
     let em: Option<&str> = if email.is_empty() { None } else { Some(email) };
-    let row = sqlx::query!("INSERT INTO master.users (email, username, phone, password_hash, subscription_status) VALUES ($1,$2,$3,$4,'trial') RETURNING id", em, uname, phone, hash)
+    // biodata opsional
+    let strf = |k:&str| body.get(k).and_then(|v| v.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
+    let bd = strf("birth_date").and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+    let gender = strf("gender"); let occupation = strf("occupation"); let religion = strf("religion");
+    let address = strf("address"); let emergency = strf("emergency_contact");
+    let row = sqlx::query!("INSERT INTO master.users (email, username, phone, password_hash, subscription_status, birth_date, gender, occupation, religion, address, emergency_contact) VALUES ($1,$2,$3,$4,'trial',$5::date,$6,$7,$8,$9,$10) RETURNING id",
+        em, uname, phone, hash, bd, gender, occupation, religion, address, emergency)
         .fetch_one(&s.pool).await;
     match row {
         Ok(r) => {
@@ -785,9 +794,12 @@ async fn family_member_add(axum::extract::State(s): axum::extract::State<Arc<App
     let pin = body.get("pin_security").and_then(|v| v.as_str()).map(|x| x.chars().take(4).collect::<String>()).filter(|x| !x.is_empty());
     let email = body.get("email").and_then(|v| v.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
     let em: Option<&str> = email.as_deref();
+    let mf = |k:&str| body.get(k).and_then(|v| v.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
+    let mbd = mf("birth_date").and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
     let row = sqlx::query!(
-        "INSERT INTO master.users (email, username, phone, password_hash, subscription_status, parent_user_id, member_role) VALUES ($1,$2,$3,$4,'family',$5,$6) RETURNING id",
-        em, username, phone, hash, parent_id, role).fetch_one(&s.pool).await;
+        "INSERT INTO master.users (email, username, phone, password_hash, subscription_status, parent_user_id, member_role, birth_date, gender, occupation, religion, address, emergency_contact) VALUES ($1,$2,$3,$4,'family',$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id",
+        em, username, phone, hash, parent_id, role,
+        mbd, mf("gender"), mf("occupation"), mf("religion"), mf("address"), mf("emergency_contact")).fetch_one(&s.pool).await;
     let Ok(u) = row else { return Json(serde_json::json!({"ok":false,"error":"gagal membuat user anggota"})); };
     let _ = sqlx::query!(
         "INSERT INTO master.user_profiles (user_id, profile_name, age_group, pin_security, linked_user_id) VALUES ($1,$2,$3,$4,$5)",

@@ -174,6 +174,16 @@ tr:hover td{background:#fafbff}
     <div class="field"><label data-i18n="auth.email">Email</label><input id="aEmail" type="email" placeholder="email@keluarga.id"></div>
     <div class="field"><label data-i18n="auth.pass">Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
     <div class="field hidden" id="regPhoneWrap"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="0812xxxx"></div>
+    <div id="regExtra" class="hidden">
+      <div class="grid c2">
+        <div class="field"><label data-i18n="bio.birth">Tanggal lahir</label><input id="aBirth" type="date"></div>
+        <div class="field"><label data-i18n="bio.gender">Jenis kelamin</label><select id="aGender"><option value="">—</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+        <div class="field"><label data-i18n="bio.job">Pekerjaan</label><input id="aJob"></div>
+        <div class="field"><label data-i18n="bio.religion">Agama</label><input id="aReligion" list="relDl"><datalist id="relDl"><option value="Islam"><option value="Kristen"><option value="Katolik"><option value="Hindu"><option value="Buddha"><option value="Konghucu"></datalist></div>
+      </div>
+      <div class="field"><label data-i18n="bio.addr">Alamat</label><input id="aAddr"></div>
+      <div class="field"><label data-i18n="bio.emerg">Kontak darurat</label><input id="aEmerg" placeholder="08xx"></div>
+    </div>
     <button class="btn" onclick="doAuth()" data-i18n="auth.next">Lanjut</button>
     <button class="forgot" onclick="openForgot()" data-i18n="pw.forgot">Lupa password?</button>
     <div class="auth-err" id="authErr"></div>
@@ -250,6 +260,8 @@ id:{
  'fam.remTitle':'Judul reminder','fam.time':'Jam','fam.rulesTitle':'Aturan untuk profil ini','fam.sos':'Tombol SOS',
  'np.user':'Username login','np.userPh':'kosongkan = otomatis','np.mpass':'Password login','np.passPh':'kosongkan = dibuatkan',
  'cred.title':'Akun Anggota Dibuat','cred.sub':'Simpan kredensial untuk','cred.user':'Username','cred.pass':'Password','cred.warn':'Simpan baik-baik — password ini hanya ditampilkan sekali.',
+ 'pm.adultOnly':'Hanya mode Dewasa yang bisa mengelola anggota',
+ 'bio.birth':'Tanggal lahir','bio.gender':'Jenis kelamin','bio.job':'Pekerjaan','bio.religion':'Agama','bio.addr':'Alamat','bio.emerg':'Kontak darurat',
  'nav.wallet':'Dompet','w.title':'Dompet Uang Saku','w.sub':'Saldo & mutasi keuanganmu','w.in':'Masuk','w.out':'Keluar','w.balance':'Saldo','w.history':'Riwayat','w.empty':'Belum ada transaksi',
  'fin.account':'Akun (umum)','fin.for':'Untuk','fin.plan':'Plan','fin.in':'Pemasukan','fin.out':'Pengeluaran','fin.balance':'Saldo','fin.byCat':'Per Kategori','fin.plans':'Rencana Anggaran','fin.planNew':'Rencana Anggaran Baru','fin.planCat':'Kategori','fin.planAmt':'Jumlah rencana (Rp)','fin.planMonth':'Bulan (kosongkan = tiap bulan)','fin.planReq':'Isi kategori & jumlah','fin.familyTitle':'Akumulasi Keuangan Keluarga',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
@@ -307,6 +319,8 @@ en:{
  'fam.remTitle':'Reminder title','fam.time':'Time','fam.rulesTitle':'Rules for this profile','fam.sos':'SOS button',
  'np.user':'Login username','np.userPh':'empty = auto','np.mpass':'Login password','np.passPh':'empty = generated',
  'cred.title':'Member Account Created','cred.sub':'Save credentials for','cred.user':'Username','cred.pass':'Password','cred.warn':'Save these — the password is shown only once.',
+ 'pm.adultOnly':'Only Adult mode can manage members',
+ 'bio.birth':'Birth date','bio.gender':'Gender','bio.job':'Occupation','bio.religion':'Religion','bio.addr':'Address','bio.emerg':'Emergency contact',
  'nav.wallet':'Wallet','w.title':'Allowance Wallet','w.sub':'Your money balance & history','w.in':'In','w.out':'Out','w.balance':'Balance','w.history':'History','w.empty':'No transactions yet',
  'fin.account':'Account (general)','fin.for':'For','fin.plan':'Plan','fin.in':'Income','fin.out':'Expense','fin.balance':'Balance','fin.byCat':'By Category','fin.plans':'Budget Plans','fin.planNew':'New Budget Plan','fin.planCat':'Category','fin.planAmt':'Planned amount (Rp)','fin.planMonth':'Month (empty = monthly)','fin.planReq':'Fill category & amount','fin.familyTitle':'Family Finance Rollup',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
@@ -398,14 +412,16 @@ window.addEventListener('offline',updateSyncDot);
 
 /* ================= AUTH & PROFILE ================= */
 let authMode='login';
-function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');}
+function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');$('regExtra').classList.toggle('hidden',m!=='reg');}
 async function doAuth(){
   $('authErr').textContent='';
   const email=$('aEmail').value.trim(),pass=$('aPass').value,phone=$('aPhone').value;
   if(!email||!pass){$('authErr').textContent=t('auth.errFill');return}
   if(authMode==='reg'&&pass.length<4){$('authErr').textContent=t('auth.errShort');return}
   if(authMode==='reg'){
-    const r=await post('/api/register',{email,password:pass,phone});
+    const r=await post('/api/register',{email,password:pass,phone,
+      birth_date:$('aBirth').value||null,gender:$('aGender').value||null,occupation:$('aJob').value||null,
+      religion:$('aReligion').value||null,address:$('aAddr').value||null,emergency_contact:$('aEmerg').value||null});
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
     else $('authErr').textContent=r.error||t('auth.errReg');
   }else{
@@ -481,12 +497,14 @@ function profileForm(p){
       <div class="field"><label>${t('np.mpass')}</label><input id="npPass" type="text" minlength="4" placeholder="${t('np.passPh')}"></div></div>`}
     <div class="actions"><button class="btn" onclick="saveProfile()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
-function createProfile(){ profileForm(null); }
+function adultOnly(){const ap=S.get('kita_profile');return !ap||ap.age_group==='adult'}
+function createProfile(){ if(!adultOnly()){toast(t('pm.adultOnly'),true);return} profileForm(null); }
 async function editProfileById(id){
   const p=await api('/api/crud/user_profiles/'+id);
   if(p)profileForm(p);else toast(t('serverDown'),true);
 }
 async function manageProfiles(){
+  if(!adultOnly()){toast(t('pm.adultOnly'),true);return}
   const profiles=(await api('/api/crud/user_profiles')||[]).filter(p=>p.user_id===session.user_id);
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
   const lbl=g=>t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));

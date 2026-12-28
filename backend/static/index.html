@@ -1,146 +1,532 @@
-<!doctype html><html><head><meta charset=utf-8><title>KITA Admin</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KITA Admin</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#f4f6f9;color:#222;transition:background .3s,color .3s}
-body.dark{background:#0f172a;color:#e2e8f0}
-body.dark nav{background:#1e293b}
-body.dark .card,body.dark .stat,body.dark table{background:#1e293b;color:#e2e8f0}
-body.dark th{background:#334155;color:#fff}
-body.dark td{border-color:#334155}
-body.dark tbody tr:nth-child(even){background:#1e293b}
-nav{background:#1e3a8a;color:#fff;padding:12px 20px;display:flex;gap:20px;align-items:center}
-nav a{color:#fff;text-decoration:none;font-weight:500;cursor:pointer}
-nav a:hover{opacity:.8}
-nav .brand{font-size:20px;font-weight:700;margin-right:20px}.dd{position:relative;display:inline-block}.dd a{cursor:pointer}.ddm{display:none;position:absolute;top:100%;left:0;background:#fff;color:#222;min-width:160px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:6px 0;z-index:10}.dd:hover .ddm{display:block}.ddm a{display:block;padding:8px 14px;color:#222;text-decoration:none;font-size:13px}.ddm a:hover{background:#f1f5f9}
-.container{padding:20px;max-width:1400px;margin:0 auto}
-.card{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.stat{background:#fff;border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.stat h3{font-size:13px;color:#666;margin-bottom:4px}
-.stat .val{font-size:24px;font-weight:700}
-table{width:100%;border-collapse:collapse;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}th,td{border:1px solid #eef1f6;padding:10px 14px;font-size:13px;text-align:left}th{background:#1e3a8a;color:#fff;font-weight:600}tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:#eef2ff}td{padding:10px 14px}
-th,td{border:1px solid #e5e7eb;padding:8px;font-size:13px;text-align:left}
-th{background:#f9fafb}
-.login{max-width:360px;margin:80px auto;background:#fff;padding:30px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
-.login h2{text-align:center;margin-bottom:20px}
-.login input{width:100%;padding:10px;margin-bottom:12px;border:1px solid #ddd;border-radius:6px}
-.login button{width:100%;padding:10px;background:#1e3a8a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:16px}
-.alert{padding:10px;border-radius:6px;margin-bottom:8px;font-size:13px}
-.alert.warn{background:#fef3c7;color:#92400e}
-.alert.err{background:#fee2e2;color:#991b1b}
-.alert.ok{background:#d1fae5;color:#065f46}
-.hidden{display:none}.pager{display:flex;gap:8px;align-items:center;margin-top:8px}.pager button{padding:4px 10px;cursor:pointer}.pager span{font-size:13px}
-.page{display:none}.page.active{display:block}
-</style><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head><body>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --success: #15803d;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+}
+body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; transition: background .3s, color .3s; overflow-x: hidden; }
+body.dark { --bg: #0f172a; --surface: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --border: #334155; }
+body.dark nav { background: #0f172a; color: #fff; }
+body.dark .card, body.dark .stat, body.dark table, body.dark .modal { background: var(--surface); color: var(--text); }
+body.dark th { background: #334155; color: #fff; }
+body.dark td { border-color: var(--border); }
 
-<div id=loginPage class=login>
-  <h2>KITA Admin Login</h2>
-  <input id=email placeholder="Email" value="budi.ayah@gmail.com">
-  <input id=pass type=password placeholder="Password" value="password">
-  <button type="button" onclick="doLogin()">Login</button>
-  <p style="text-align:center;margin-top:10px;font-size:12px;color:#666">Demo: any credentials</p>
+nav {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--surface); color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px; height: 64px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow);
+}
+.nav-left { display: flex; align-items: center; gap: 26px; }
+.brand { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px; color: var(--primary); }
+.nav-links { display: flex; align-items: center; gap: 8px; }
+.nav-links a { color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500; padding: 6px 12px; border-radius: 8px; transition: all .2s; white-space: nowrap; }
+.nav-links a:hover { background: #eef2ff; color: var(--primary); }
+.nav-links a.active { background: #dbeafe; color: var(--primary); }
+.dropdown { position: relative; display: inline-block; }
+.dropdown a { cursor: pointer; }
+.dropdown-menu { display: none; position: absolute; top: 100%; left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 8px 0; min-width: 200px; z-index: 60; }
+.dropdown:hover .dropdown-menu { display: block; }
+.dropdown-menu a { display: block; padding: 8px 16px; font-size: 13px; color: var(--text); white-space: nowrap; }
+.dropdown-menu a:hover { background: #f1f5f9; color: var(--primary); }
+.nav-right { display: flex; align-items: center; gap: 14px; }
+.icon-btn { background: none; border: none; cursor: pointer; font-size: 18px; color: var(--muted); padding: 6px; border-radius: 8px; transition: background .2s; }
+.icon-btn:hover { background: #f1f5f9; color: var(--text); }
+
+.login {
+  height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #e0e7ff 0%, #f3f4f6 100%);
+}
+.login-wrap {
+  background: var(--surface); padding: 40px; border-radius: 24px;
+  box-shadow: var(--shadow-lg); width: 100%; max-width: 420px;
+  border: 1px solid var(--border);
+}
+.login-brand {
+  display: flex; align-items: center; gap: 10px; justify-content: center;
+  margin-bottom: 6px;
+}
+.login-brand .mark {
+  width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 16px;
+}
+.login-brand .name { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: var(--primary); }
+.login h2 { text-align: center; margin: 14px 0 6px 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+.login p { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+.login input { width: 100%; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 15px; background: var(--bg); color: var(--text); outline: none; transition: border .2s, box-shadow .2s; }
+.login input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+.login input::placeholder { color: var(--muted); }
+.login button { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; transition: all .2s; }
+.login button:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.25); }
+.login button:active { transform: translateY(0); }
+.demo-note { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
+.divider { text-align: center; font-size: 11px; color: var(--muted); margin: 16px 0 8px 0; display: flex; align-items: center; gap: 10px; }
+.divider::before, .divider::after { content: ""; flex: 1; border-bottom: 1px solid var(--border); }
+
+.container { padding: 24px; max-width: 1500px; margin: 0 auto; }
+.page { display: none; animation: fadeIn .35s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+.page-header h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+.page-actions { display: flex; gap: 10px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; white-space: nowrap; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-outline:hover { background: #f1f5f9; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #166534; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #b91c1c; }
+.btn-sm { padding: 6px 12px; font-size: 12.5px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 28px; }
+.stat { background: var(--surface); border-radius: 16px; padding: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+.stat h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+.stat .val { font-size: 30px; font-weight: 800; }
+
+.card { background: var(--surface); border-radius: 16px; padding: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 20px; }
+.card h3 { font-size: 15px; font-weight: 600; margin-bottom: 16px; color: var(--text); }
+
+table { width: 100%; border-collapse: collapse; border-radius: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+th { background: #f8fafc; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; padding: 14px; text-align: left; border-bottom: 1px solid var(--border); }
+body.dark th { background: #334155; }
+td { font-size: 13.5px; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #f8fafc; }
+body.dark tbody tr:hover { background: #334155; }
+.actions-cell { white-space: nowrap; }
+
+.pager { display: flex; align-items: center; gap: 8px; margin-top: 12px; justify-content: center; flex-wrap: wrap; }
+.pager button { padding: 6px 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; font-size: 12.5px; cursor: pointer; }
+.pager button:hover { background: #f1f5f9; }
+.pager span { font-size: 13px; color: var(--muted); }
+
+.badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-info { background: #dbeafe; color: #1e40af; }
+
+.alert { padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+.alert-ok { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+.modal { display: none; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; padding: 24px; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(4px); }
+.modal-content { position: relative; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; padding: 28px; box-shadow: var(--shadow-lg); }
+.modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; color: var(--text); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.close-btn { position: absolute; top: 14px; right: 16px; background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+.close-btn:hover { color: var(--text); }
+
+.form-row { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px; }
+@media (min-width: 560px) { .form-row { grid-template-columns: 1fr 1fr; } }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.form-group input, .form-group textarea, .form-group select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; background: var(--bg); color: var(--text); outline: none; }
+.form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+
+.empty { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; }
+.nav-right .badge { position: relative; }
+
+@media (max-width: 640px) { .container { padding: 12px; } .nav-links { display: none; } .login-card { padding: 28px 20px; width: 92%; } }
+</style>
+</head>
+<body>
+
+<div id="loginPage" class="login">
+  <div class="login-wrap">
+    <div class="login-brand">
+      <div class="mark">K</div>
+      <div class="name">KITA Admin</div>
+    </div>
+    <h2>Welcome back</h2>
+    <p>Masuk untuk mengelola semua data aplikasi</p>
+    <input id="email" placeholder="Email atau Username" value="admin">
+    <input id="pass" type="password" placeholder="Password" value="admin123">
+    <button type="button" onclick="doLogin()">Masuk</button>
+    <div class="divider">ATAU</div>
+    <div class="demo-note">Username/Email: <b>admin</b> • Password: <b>admin123</b></div>
+    <div id="loginErr" class="alert alert-err" style="display:none"></div>
+  </div>
 </div>
 
-<div id=app class=hidden>
+<div id="app" class="hidden">
 <nav>
-  <span class=brand>🔵 KITA</span>
-  <a onclick="show('dashboard')">🏠 Dashboard</a>
-  <div class="dd"><a>👥 Users ▾</a><div class="ddm"><a onclick="show('users')">👤 Manage Users</a><a onclick="show('users')">🛡️ Roles</a></div></div>
-  <div class="dd"><a>💰 Finance ▾</a><div class="ddm"><a onclick="show('transactions')">💳 Transactions</a><a onclick="show('reports')">📊 Reports</a><a onclick="show('history')">📜 History</a></div></div>
-  <div class="dd"><a>💊 Health ▾</a><div class="ddm"><a onclick="show('medications')">💊 Medications</a><a onclick="show('schedules')">📅 Schedules</a></div></div>
-  <div class="dd"><a>📍 Tracking ▾</a><div class="ddm"><a onclick="show('locations')">📍 Locations</a><a onclick="show('reports')">📜 History</a></div></div>
-  <button onclick="toggleNotify()" id=bellBtn style="background:none;border:none;color:#fff;cursor:pointer;font-size:18px">🔔</button>
-  <button onclick="toggleTheme()" style="margin-left:auto;background:none;border:none;color:#fff;cursor:pointer;font-size:18px">🌓</button>
-  <a onclick="logout()">🚪 Logout</a>
+  <div class="nav-left">
+    <div class="brand" onclick="show('dashboard')">🔵 KITA Admin</div>
+    <div class="nav-links">
+      <a onclick="show('dashboard')">🏠 Dashboard</a>
+      <div class="dropdown">
+        <a>👥 Master ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('users')">👤 Users</a>
+          <a onclick="show('user_profiles')">🧑‍🤝‍🧑 Profiles</a>
+          <a onclick="show('user_devices')">📱 Devices</a>
+          <a onclick="show('billing_history')">💳 Billing</a>
+          <a onclick="show('login_history')">🔐 Login History</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <a>💰 Finance ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('transactions')">💸 Transactions</a>
+          <a onclick="show('reports')">📊 Reports</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <a>👶 Child ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('child_schedules')">📅 Schedules</a>
+          <a onclick="show('todo_tasks')">✅ Todo Tasks</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <a>💊 Health ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('medications')">💊 Medications</a>
+          <a onclick="show('medication_logs')">📋 Medication Logs</a>
+          <a onclick="show('reminders')">⏰ Reminders</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <a>📍 Tracking ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('user_locations')">📌 Locations</a>
+          <a onclick="show('safe_zones')">🛡️ Safe Zones</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <a>📊 System ▾</a>
+        <div class="dropdown-menu">
+          <a onclick="show('sync_status')">🔄 Sync Status</a>
+          <a onclick="show('app_telemetry')">📈 Telemetry</a>
+          <a onclick="show('config')">⚙️ Config</a>
+          <a onclick="show('notify_issue')">🔔 Notifications</a>
+          <a onclick="show('apps_versions')">📦 App Versions</a>
+          <a onclick="show('backend_versions')">🔧 Backend Versions</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <button class="icon-btn" onclick="toggleNotify()" id="bellBtn" title="Notifications">🔔</button>
+    <button class="icon-btn" onclick="toggleTheme()" title="Dark mode">🌓</button>
+    <a class="btn btn-outline" onclick="logout()" style="font-size:13px;padding:8px 14px">🚪 Logout</a>
+  </div>
 </nav>
-<div class=container>
-    <div id=dashboard class=page active>
-    <h2>Dashboard</h2>
-    <div class=grid id=stats></div>
-<canvas id=histChart height=120></canvas>
-<canvas id=typeChart height=120></canvas>
+
+<div class="container">
+  <div id="dashboard" class="page active">
+    <div class="page-header"><h2>📊 Dashboard</h2></div>
+    <div id="stats" class="stats"></div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>📈 Transactions by Type</h3>
+      <canvas id="histChart" height="140"></canvas>
+    </div>
   </div>
 
-  <div id=users class=page><h2>Users</h2><div id=usersTable></div></div>
-  <div id=transactions class=page><h2>Transactions</h2><div id=txTable></div></div>
-  <div id=medications class=page><h2>Medications</h2><div id=medTable></div></div>
-  <div id=schedules class=page><h2>Child Schedules</h2><div id=schedTable></div></div>
-  <div id=locations class=page><h2>Locations</h2><div id=locTable></div></div>
-  <div id=reports class=page><h2>Reports</h2><div id=reportArea></div></div>
-  <div id=history class=page><h2>History</h2><div id=histTabs></div><div id=histTable></div></div>
-</div></div>
-<div id=notifyPanel class=hidden style="position:fixed;top:60px;right:20px;background:#fff;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:12px;max-width:320px;z-index:100"></div>
+  <div id="users" class="page">
+    <div class="page-header"><h2>👥 Users</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('users', null)">+ Add User</button></div></div>
+    <div id="usersTable"></div>
+  </div>
+  <div id="user_profiles" class="page">
+    <div class="page-header"><h2>🧑‍🤝‍🧑 User Profiles</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('user_profiles', null)">+ Add Profile</button></div></div>
+    <div id="user_profilesTable"></div>
+  </div>
+  <div id="billing_history" class="page">
+    <div class="page-header"><h2>💳 Billing History</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('billing_history', null)">+ Add Record</button></div></div>
+    <div id="billing_historyTable"></div>
+  </div>
+  <div id="user_devices" class="page">
+    <div class="page-header"><h2>📱 User Devices</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('user_devices', null)">+ Add Device</button></div></div>
+    <div id="user_devicesTable"></div>
+  </div>
+  <div id="login_history" class="page">
+    <div class="page-header"><h2>🔐 Login History</h2></div>
+    <div id="login_historyTable"></div>
+  </div>
+  <div id="transactions" class="page">
+    <div class="page-header"><h2>💸 Transactions</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('transactions', null)">+ Add Transaction</button></div></div>
+    <div id="transactionsTable"></div>
+  </div>
+  <div id="medications" class="page">
+    <div class="page-header"><h2>💊 Medications</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('medications', null)">+ Add Medication</button></div></div>
+    <div id="medicationsTable"></div>
+  </div>
+  <div id="medication_logs" class="page">
+    <div class="page-header"><h2>📋 Medication Logs</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('medication_logs', null)">+ Add Log</button></div></div>
+    <div id="medication_logsTable"></div>
+  </div>
+  <div id="child_schedules" class="page">
+    <div class="page-header"><h2>📅 Child Schedules</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('child_schedules', null)">+ Add Schedule</button></div></div>
+    <div id="child_schedulesTable"></div>
+  </div>
+  <div id="todo_tasks" class="page">
+    <div class="page-header"><h2>✅ Todo Tasks</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('todo_tasks', null)">+ Add Task</button></div></div>
+    <div id="todo_tasksTable"></div>
+  </div>
+  <div id="user_locations" class="page">
+    <div class="page-header"><h2>📍 User Locations</h2></div>
+    <div id="user_locationsTable"></div>
+  </div>
+  <div id="safe_zones" class="page">
+    <div class="page-header"><h2>🛡️ Safe Zones</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('safe_zones', null)">+ Add Safe Zone</button></div></div>
+    <div id="safe_zonesTable"></div>
+  </div>
+  <div id="reminders" class="page">
+    <div class="page-header"><h2>⏰ Reminders</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('reminders', null)">+ Add Reminder</button></div></div>
+    <div id="remindersTable"></div>
+  </div>
+  <div id="sync_status" class="page">
+    <div class="page-header"><h2>🔄 Sync Status</h2></div>
+    <div id="sync_statusTable"></div>
+  </div>
+  <div id="app_telemetry" class="page">
+    <div class="page-header"><h2>📈 App Telemetry</h2></div>
+    <div id="app_telemetryTable"></div>
+  </div>
+  <div id="config" class="page">
+    <div class="page-header"><h2>⚙️ App Config</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('config', null)">+ Add Config</button></div></div>
+    <div id="configTable"></div>
+  </div>
+  <div id="notify_issue" class="page">
+    <div class="page-header"><h2>🔔 Notifications</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('notify_issue', null)">+ Add Notification</button></div></div>
+    <div id="notify_issueTable"></div>
+  </div>
+  <div id="apps_versions" class="page">
+    <div class="page-header"><h2>📦 App Versions</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('apps_versions', null)">+ Add Version</button></div></div>
+    <div id="apps_versionsTable"></div>
+  </div>
+  <div id="backend_versions" class="page">
+    <div class="page-header"><h2>🔧 Backend Versions</h2><div class="page-actions"><button class="btn btn-primary" onclick="openModal('backend_versions', null)">+ Add Version</button></div></div>
+    <div id="backend_versionsTable"></div>
+  </div>
+  <div id="reports" class="page">
+    <div class="page-header"><h2>📊 Reports</h2></div>
+    <div id="reportArea"></div>
+  </div>
+</div>
 
+<div id="notifyPanel" style="display:none;position:fixed;top:76px;right:24px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow-lg);padding:14px;min-width:300px;z-index:100;border:1px solid var(--border)"></div>
+
+<div id="modal" class="modal">
+  <div class="modal-backdrop" onclick="closeModal()"></div>
+  <div class="modal-content">
+    <button class="close-btn" onclick="closeModal()">&times;</button>
+    <h3 id="modalTitle">Add</h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button id="modalSaveBtn" class="btn btn-primary" onclick="saveModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-let token=null;if(localStorage.getItem('theme')==='dark')document.body.classList.add('dark');
-async function doLogin(){
-  const email=document.getElementById('email').value;
-  const pass=document.getElementById('pass').value;
-  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-  const d=await r.json();
-  if(d.ok){token=d.token;document.getElementById('loginPage').classList.add('hidden');document.getElementById('app').classList.remove('hidden');loadAll();}
-  else{alert(d.error||'login failed');}
-}
-function toggleTheme(){document.body.classList.toggle('dark');localStorage.setItem('theme',document.body.classList.contains('dark')?'dark':'light');}
-function toggleNotify(){const p=document.getElementById('notifyPanel');if(p.classList.contains('hidden')){p.classList.remove('hidden');p.innerHTML=window._notifs.map(n=>`<div class="alert ${n.level==='err'?'err':n.level==='warn'?'warn':'ok'}"><b>${n.title}</b><br>${n.message}</div>`).join('');}else{p.classList.add('hidden');}}
-function logout(){token=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginPage').classList.remove('hidden');}
-function show(p){document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById(p).classList.add('active');}
-function showHist(t){window._currentHist=t;const d=window._histData[t]||[];const cols=Object.keys(d[0]||{});document.getElementById('histTable').innerHTML=table(d,cols,t);}
-async function api(path){const r=await fetch(path);return r.json();}
-const pageSize=10;const pageState={};
-function goPage(prefix,p){pageState[prefix]=p;loadAll();}
-function table(rows,cols,prefix){if(!rows||!rows.length)return '<p>empty</p>';const key=c=>c!=='id'&&c!=='user';const p=pageState[prefix]||1;const pages=Math.max(1,Math.ceil(rows.length/pageSize));const start=(p-1)*pageSize;const list=rows.slice(start,start+pageSize);
- let h='<table><tr><th>#</th>'+cols.filter(key).map(c=>'<th>'+c+'</th>').join('')+'<th>Actions</th></tr>';
- list.forEach((r,i)=>{h+='<tr><td>'+(start+i+1)+'</td>'+cols.filter(key).map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'<td><button onclick="delRow(''+prefix+'','+JSON.stringify(r.id)+')">Delete</button></td></tr>';});
- const prev=p-1<1?1:p-1;const next=p+1>pages?pages:p+1;
- h+='</table><div class="pager"><button onclick="goPage(\''+prefix+'\',1)">«</button><button onclick="goPage(\''+prefix+'\','+prev+')">‹</button><span>Page '+p+'/'+pages+'</span><button onclick="goPage(\''+prefix+'\','+next+')">›</button><button onclick="goPage(\''+prefix+'\','+pages+')">»</button></div>';
- return h;}
+let token = null;
+let pageState = {};
+let currentTable = null;
+let modalTable = null;
+let modalId = null;
+const PAGE = 25;
 
-async function delRow(t,id){if(!confirm('Delete?'))return;await fetch('/api/crud/'+t+'/'+id,{method:'DELETE'});loadAll();}
-async function addRow(t){const b=prompt('JSON body');if(!b)return;try{await fetch('/api/crud/'+t,{method:'POST',headers:{'Content-Type':'application/json'},body:b});loadAll();}catch(e){alert(e);}}
-async function loadAll(){
-  const [users,tx,meds,sched,loc,fin,medrep,child,mrr]=await Promise.all([
-    api('/api/users'),api('/api/transactions'),api('/api/medications'),api('/api/schedules'),api('/api/locations'),
-    api('/api/report/finance'),api('/api/report/medication'),api('/api/report/child'),api('/api/report/mrr')]);
-  document.getElementById('stats').innerHTML=
-    `<div class=stat><h3>Users</h3><div class=val>${users.length}</div></div>`+
-    `<div class=stat><h3>Transactions</h3><div class=val>${tx.length}</div></div>`+
-    `<div class=stat><h3>Medications</h3><div class=val>${meds.length}</div></div>`+
-    `<div class=stat><h3>Schedules</h3><div class=val>${sched.length}</div></div>`;
-  window._users=users;document.getElementById('usersTable').innerHTML=table(users,['id','email','status'],'users');
-  window._tx=tx;document.getElementById('txTable').innerHTML=table(tx,['id','type','amount','merchant'],'tx');
-  window._med=meds;document.getElementById('medTable').innerHTML=table(meds,['id','name','stock'],'med');
-  window._sched=sched;document.getElementById('schedTable').innerHTML=table(sched,['id','day','activity','done'],'sched');
-  window._loc=loc;document.getElementById('locTable').innerHTML=table(loc,['id','lat','lon','battery'],'loc');
-  // history tabs
-  const histTabs=['users','transactions','medications','schedules','locations','profiles','billing','devices','login_history','reminders','safe_zones','todo_tasks','sync_status','telemetry','medication_logs','apps_versions','backend_versions','config','notify_issue'];
-  window._histData={};
-  await Promise.all(histTabs.map(async t=>{
-    const ep=t==='users'?'users':t==='transactions'?'transactions':t==='medications'?'medications':t==='schedules'?'schedules':t==='locations'?'locations':t==='profiles'?'profiles':t==='billing'?'billing':t==='devices'?'devices':t==='login_history'?'login_history':t==='reminders'?'reminders':t==='safe_zones'?'safe_zones':t==='todo_tasks'?'todo_tasks':t==='sync_status'?'sync_status':t==='telemetry'?'telemetry':t==='medication_logs'?'medication_logs':t==='apps_versions'?'apps_versions':t==='backend_versions'?'backend_versions':t==='config'?'config':t==='notify_issue'?'notify_issue':'users';
-    try{window._histData[t]=await api('/api/'+ep);}catch(e){window._histData[t]=[];}
-  }));
-  document.getElementById('histTabs').innerHTML=histTabs.map(t=>`<button onclick="showHist('${t}')" style="margin:4px;padding:6px 10px;cursor:pointer">${t}</button>`).join('')+`<button onclick="addRow(window._currentHist||'users')" style="margin:4px;padding:6px 10px;cursor:pointer">+ Add</button>`;
-  showHist('users');
-  // notify
-  const notifs=await api('/api/notify_issue');
-  window._notifs=notifs;
-  document.getElementById('bellBtn').textContent=notifs.some(n=>!n.read)?'🔔':'🔕';
-  // reports
-  let r='<h3>Finance</h3>'+table(fin,['user','month','income','expense','net'])+
-       '<h3>Medication Compliance</h3>'+table(medrep,['profile','scheduled','taken','pct'])+
-       '<h3>Child Activity</h3>'+table(child,['profile','tasks','done','points'])+
-       '<h3>MRR</h3>'+table(mrr,['month','subs','revenue','method']);
-  document.getElementById('reportArea').innerHTML=r;
-  // historical line graph all combined
-  const byDate={};
-  tx.forEach(t=>{const d=t.date? t.date.slice(0,10):'n/a'; if(!byDate[d])byDate[d]={expense:0,income:0,bill:0,receipt:0}; byDate[d][t.type]=(byDate[d][t.type]||0)+parseFloat(t.amount);});
-  const labels=Object.keys(byDate).sort();
-  const types=['expense','income','bill','receipt'];
-  const colors=['#ef4444','#22c55e','#3b82f6','#f59e0b'];
-  new Chart(document.getElementById('histChart'),{type:'line',data:{labels,datasets:types.map((t,i)=>({label:t,data:labels.map(l=>byDate[l][t]||0),borderColor:colors[i],fill:false,tension:.45,pointRadius:4,pointHoverRadius:7}))},options:{responsive:true,plugins:{title:{display:true,text:'Historical amounts by type'}}}});
-  // per-type timeline
-  new Chart(document.getElementById('typeChart'),{type:'line',data:{labels,datasets:types.map((t,i)=>({label:t,data:labels.map(l=>byDate[l][t]||0),borderColor:colors[i],backgroundColor:colors[i]+'33',fill:true,tension:.45,pointRadius:4,pointHoverRadius:7}))},options:{responsive:true,plugins:{title:{display:true,text:'Timeline per type (stacked area)'}}}});
+if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark');
+
+async function doLogin() {
+  const err = document.getElementById('loginErr');
+  err.style.display = 'none';
+  const email = document.getElementById('email').value;
+  const pass = document.getElementById('pass').value;
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pass }) });
+    const d = await r.json();
+    if (d.ok) {
+      token = d.token;
+      document.getElementById('loginPage').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      loadAll();
+    } else {
+      err.style.display = 'block'; err.textContent = d.error || 'Login failed';
+    }
+  } catch (e) {
+    err.style.display = 'block'; err.textContent = 'Server tidak tersedia. Jalankan backend.';
+  }
 }
-</script><footer style="text-align:center;font-size:11px;color:#999;padding:12px">📱 KITA App v1.0.0 • 🔧 Backend v1.0.0 • © 2026</footer>
-</body></html>
+function logout() { token = null; document.getElementById('app').classList.add('hidden'); document.getElementById('loginPage').classList.remove('hidden'); }
+function toggleTheme() { document.body.classList.toggle('dark'); localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light'); }
+function toggleNotify() {
+  const p = document.getElementById('notifyPanel');
+  if (p.style.display === 'block') { p.style.display = 'none'; return; }
+  fetch('/api/notify_issue').then(r => r.json()).then(d => {
+    p.style.display = 'block';
+    p.innerHTML = (d || []).map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><b>${n.title||'Notifikasi'}</b><div style="color:var(--muted);font-size:12px">${n.message||''}</div></div>`).join('') || '<div style="color:var(--muted);font-size:13px">Tidak ada notifikasi</div>';
+  });
+}
+function show(p) {
+  document.querySelectorAll('.page').forEach(e => e.classList.remove('active'));
+  const el = document.getElementById(p);
+  if (el) el.classList.add('active');
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (r.status === 401) { logout(); return null; }
+  return r.json();
+}
+
+function colsOf(rows) {
+  if (!rows || !rows.length) return [];
+  return Object.keys(rows[0]).filter(c => c !== 'id');
+}
+
+function tableHtml(rows, prefix) {
+  const cols = colsOf(rows);
+  if (!rows.length) return '<div class="empty">Data kosong</div>';
+  const p = pageState[prefix] || 1;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const start = (p - 1) * PAGE;
+  const list = rows.slice(start, start + PAGE);
+  let h = '<table><thead><tr><th style="width:40px">#</th>';
+  cols.forEach(c => h += '<th>' + c + '</th>');
+  h += '<th style="width:140px">Actions</th></tr></thead><tbody>';
+  list.forEach((r, i) => {
+    h += '<tr><td>' + (start + i + 1) + '</td>';
+    cols.forEach(c => {
+      let v = r[c];
+      if (v === null || v === undefined) v = '-';
+      else if (typeof v === 'boolean') v = v ? '✅' : '❌';
+      h += '<td>' + String(v) + '</td>';
+    });
+    h += '<td class="actions-cell">'+
+      '<button class="btn btn-sm btn-outline" onclick="openModal(\''+prefix+'\', '+JSON.stringify(r)+')">Edit</button>'+
+      '<button class="btn btn-sm btn-danger" onclick="delRow(\''+prefix+'\', '+JSON.stringify(r.id)+')">Delete</button>'+
+      '</td></tr>';
+  });
+  h += '</tbody></table>';
+  const prev = p - 1 < 1 ? 1 : p - 1;
+  const next = p + 1 > pages ? pages : p + 1;
+  h += '<div class="pager"><button onclick="goPage(\''+prefix+'\',1)">«</button><button onclick="goPage(\''+prefix+'\','+prev+')">‹</button><span>Page '+p+'/'+pages+'</span><button onclick="goPage(\''+prefix+'\','+next+')">›</button><button onclick="goPage(\''+prefix+'\','+pages+')">»</button></div>';
+  return h;
+}
+
+function goPage(prefix, p) { pageState[prefix] = p; renderTable(prefix); }
+
+async function loadTable(table) {
+  const rows = await api('/api/crud/' + table);
+  if (rows == null) return [];
+  window['_' + table] = Array.isArray(rows) ? rows : (rows.data || []);
+  return window['_' + table];
+}
+
+async function renderTable(table) {
+  const rows = window['_' + table] || [];
+  const el = document.getElementById(table + 'Table');
+  if (el) el.innerHTML = tableHtml(rows, table);
+}
+
+async function loadAll() {
+  const tables = ['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions'];
+  await Promise.all(tables.map(t => loadTable(t).then(() => renderTable(t))));
+  // stats
+  const stats = document.getElementById('stats');
+  stats.innerHTML =
+    '<div class="stat"><h3>Users</h3><div class="val">'+(window._users||[]).length+'</div></div>'+
+    '<div class="stat"><h3>Transactions</h3><div class="val">'+(window._transactions||[]).length+'</div></div>'+
+    '<div class="stat"><h3>Medications</h3><div class="val">'+(window._medications||[]).length+'</div></div>'+
+    '<div class="stat"><h3>Schedules</h3><div class="val">'+(window._child_schedules||[]).length+'</div></div>';
+  // charts
+  const tx = window._transactions || [];
+  const byDate = {};
+  tx.forEach(t => { const d = t.transaction_date ? String(t.transaction_date).slice(0,10) : 'n/a'; if (!byDate[d]) byDate[d] = { expense:0, income:0, bill:0, receipt:0 }; if (byDate[d][t.transaction_type] !== undefined) byDate[d][t.transaction_type] = (byDate[d][t.transaction_type] || 0) + parseFloat(t.amount || 0); });
+  const labels = Object.keys(byDate).sort();
+  new Chart(document.getElementById('histChart'), {
+    type: 'line',
+    data: { labels, datasets: ['expense','income','bill','receipt'].map((t, i) => ({ label: t, data: labels.map(l => byDate[l][t] || 0), borderColor: ['#ef4444','#22c55e','#3b82f6','#f59e0b'][i], fill: false, tension: 0.4, pointRadius: 3 })) },
+    options: { responsive: true, plugins: { title: { display: true, text: 'Transactions by Type' } } }
+  });
+  // reports
+  const [fin, medrep, child, mrr] = await Promise.all([api('/api/report/finance'), api('/api/report/medication'), api('/api/report/child'), api('/api/report/mrr')]);
+  const ra = document.getElementById('reportArea');
+  ra.innerHTML =
+    '<h3>Finance</h3>' + (fin ? tableHtml(fin, 'fin') : '') +
+    '<h3>Medication Compliance</h3>' + (medrep ? tableHtml(medrep, 'medrep') : '') +
+    '<h3>Child Activity</h3>' + (child ? tableHtml(child, 'child') : '') +
+    '<h3>MRR</h3>' + (mrr ? tableHtml(mrr, 'mrr') : '');
+  // notify
+  const notifs = await api('/api/notify_issue');
+  document.getElementById('bellBtn').textContent = (notifs || []).some(n => !n.read) ? '🔔' : '🔕';
+}
+
+async function delRow(table, id) {
+  if (!confirm('Hapus data ini?')) return;
+  await api('/api/crud/' + table + '/' + id, { method: 'DELETE' });
+  await loadTable(table);
+  renderTable(table);
+}
+
+function openModal(table, row) {
+  modalTable = table;
+  modalId = row ? row.id : null;
+  document.getElementById('modalTitle').textContent = row ? 'Edit ' + table : 'Add ' + table;
+  const cols = colsOf(window['_' + table] || []);
+  let body = '<form id="modalForm">';
+  cols.forEach(c => {
+    let val = row ? row[c] : '';
+    if (val === null || val === undefined) val = '';
+    body += '<div class="form-group"><label>'+c+'</label><input name="'+c+'" value="'+String(val).replace(/"/g, '&quot;')+'"></div>';
+  });
+  body += '</form>';
+  document.getElementById('modalBody').innerHTML = body;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+  modalTable = null; modalId = null;
+}
+async function saveModal() {
+  const form = document.getElementById('modalForm');
+  const data = {};
+  new FormData(form).forEach((v, k) => {
+    if (v === 'true') data[k] = true;
+    else if (v === 'false') data[k] = false;
+    else if (!isNaN(v) && v !== '' && !isNaN(Number(v))) data[k] = Number(v);
+    else data[k] = v;
+  });
+  const method = modalId ? 'PUT' : 'POST';
+  const path = '/api/crud/' + modalTable + (modalId ? '/' + modalId : '');
+  const res = await api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  if (res && res.ok) {
+    closeModal();
+    await loadTable(modalTable);
+    renderTable(modalTable);
+  } else {
+    alert('Gagal menyimpan: ' + (res ? JSON.stringify(res) : 'network'));
+  }
+}
+
+window.onclick = function(e) { if (e.target === document.getElementById('modal')) closeModal(); };
+</script>
+</body>
+</html>

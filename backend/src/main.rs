@@ -92,6 +92,7 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/family/member", axum::routing::post(family_member_add))
         .route("/api/family/members", get(family_members))
         .route("/api/family/link", axum::routing::post(family_link))
+        .route("/api/family/overview", get(family_overview))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -259,22 +260,24 @@ async fn finance_summary(axum::extract::State(s): axum::extract::State<Arc<AppSt
 // GET /api/finance/family?user_id= — akumulasi keuangan semua profil ke akun orang tua
 async fn finance_family(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    // multi-generasi: semua user_id dalam pohon keluarga (root + keturunan)
+    let uids = family_user_ids(&s.pool, uid).await;
     let rows = sqlx::query_as::<_, (i32,String,String,f64,f64,i64)>(
         "SELECT p.id, p.profile_name, p.age_group,
            COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type='income'),0)::float8,
            COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type<>'income'),0)::float8,
            COUNT(t.id)::bigint
          FROM master.user_profiles p
-         LEFT JOIN user_data.transactions t ON t.profile_id=p.id AND t.user_id=$1
+         LEFT JOIN user_data.transactions t ON t.profile_id=p.id AND t.user_id = ANY($1)
            AND t.transaction_date >= date_trunc('month', now())
-         WHERE p.user_id=$1 GROUP BY p.id, p.profile_name, p.age_group ORDER BY p.id"
-    ).bind(uid).fetch_all(&s.pool).await.unwrap_or_default();
+         WHERE p.user_id = ANY($1) GROUP BY p.id, p.profile_name, p.age_group ORDER BY p.id"
+    ).bind(&uids).fetch_all(&s.pool).await.unwrap_or_default();
     let acc = sqlx::query_as::<_, (f64,f64,i64)>(
         "SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8,
                 COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8, COUNT(*)::bigint
-         FROM user_data.transactions WHERE user_id=$1 AND profile_id IS NULL
+         FROM user_data.transactions WHERE user_id = ANY($1) AND profile_id IS NULL
            AND transaction_date >= date_trunc('month', now())"
-    ).bind(uid).fetch_one(&s.pool).await.unwrap_or((0.0,0.0,0));
+    ).bind(&uids).fetch_one(&s.pool).await.unwrap_or((0.0,0.0,0));
     let profiles: Vec<_> = rows.iter().map(|(id,n,g,i,e,c)| serde_json::json!({
         "profile_id":id,"name":n,"age_group":g,"income":i,"expense":e,"balance":i-e,"count":c})).collect();
     Json(serde_json::json!({"ok":true,"user_id":uid,"account":{"income":acc.0,"expense":acc.1,"balance":acc.0-acc.1,"count":acc.2},"profiles":profiles}))
@@ -342,6 +345,7 @@ fn table_name(t: &str) -> Option<&'static str> {
         "todo_tasks" => Some("user_data.todo_tasks"),
         "sync_status" => Some("user_data.sync_status"),
         "finance_plans" => Some("user_data.finance_plans"),
+        "family_events" => Some("user_data.family_events"),
         "app_telemetry" => Some("user_data.app_telemetry"),
         "config" => Some("master.app_config"),
         "notify_issue" => Some("master.notify_issue"),
@@ -772,9 +776,13 @@ async fn password_reset(axum::extract::State(s): axum::extract::State<Arc<AppSta
 async fn family_member_add(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let parent_id: i32 = body.get("parent_user_id").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
     let name = body.get("profile_name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-    let role = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("child");
+    let agroup = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("child");
     if parent_id == 0 || name.is_empty() { return Json(serde_json::json!({"ok":false,"error":"parent_user_id & profile_name wajib"})); }
-    if !["adult","child","senior"].contains(&role) { return Json(serde_json::json!({"ok":false,"error":"age_group harus adult|child|senior"})); }
+    // member_role opsional (mis. 'senior' untuk kakek/nenek walau profil adult) — default ikut age_group
+    let role = body.get("member_role").and_then(|v| v.as_str())
+        .filter(|r| ["adult","child","senior"].contains(r))
+        .unwrap_or(agroup).to_string();
+    if !["adult","child","senior"].contains(&role.as_str()) { return Json(serde_json::json!({"ok":false,"error":"role harus adult|child|senior"})); }
     let parent = sqlx::query!("SELECT id FROM master.users WHERE id=$1", parent_id).fetch_optional(&s.pool).await.unwrap_or(None);
     if parent.is_none() { return Json(serde_json::json!({"ok":false,"error":"parent tidak ditemukan"})); }
     // username opsional → auto-generate dari nama; harus unik
@@ -822,11 +830,64 @@ async fn family_link(axum::extract::State(s): axum::extract::State<Arc<AppState>
     match r { Ok(_) => Json(serde_json::json!({"ok":true})), Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})) }
 }
 
-// GET /api/family/members?user_id= — daftar user anggota di bawah parent
+// GET /api/family/overview?user_id= — ringkasan manajemen keluarga: anggota, keuangan bulan ini,
+// obat jatuh tempo hari ini, kegiatan mendatang, tugas pending.
+async fn family_overview(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    if uid == 0 { return Json(serde_json::json!({"ok":false,"error":"user_id wajib"})); }
+    let uids = family_user_ids(&s.pool, uid).await;
+    let pids: Vec<i32> = sqlx::query_scalar!("SELECT id FROM master.user_profiles WHERE user_id = ANY($1)", &uids).fetch_all(&s.pool).await.unwrap_or_default();
+    let members = (uids.len() - 1) as i64;
+    let fin = sqlx::query!(
+        "SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8 AS income, COALESCE(SUM(amount) FILTER (WHERE transaction_type IN ('expense','bill','receipt')),0)::float8 AS expense FROM user_data.transactions WHERE user_id = ANY($1) AND transaction_date >= date_trunc('month', now())",
+        &uids).fetch_optional(&s.pool).await.ok().flatten();
+    let (fin_in, fin_out) = fin.map(|r| (r.income.unwrap_or(0.0), r.expense.unwrap_or(0.0))).unwrap_or((0.0, 0.0));
+    let meds = if pids.is_empty() { (0i64,0i64) } else {
+        sqlx::query!(
+            "SELECT count(*) FILTER (WHERE status='scheduled')::bigint AS due, count(*) FILTER (WHERE status='taken')::bigint AS taken FROM user_data.medication_logs WHERE scheduled_time::date=current_date AND profile_id = ANY($1)",
+            &pids).fetch_one(&s.pool).await.map(|r| (r.due.unwrap_or(0), r.taken.unwrap_or(0))).unwrap_or((0,0))
+    };
+    let events = sqlx::query!(
+        "SELECT id, title, event_type, event_date::text AS \"d!\", COALESCE(cost,0)::float8 AS \"c!\", status, location FROM user_data.family_events WHERE user_id = ANY($1) AND event_date >= current_date ORDER BY event_date LIMIT 6", &uids)
+        .fetch_all(&s.pool).await.unwrap_or_default().iter()
+        .map(|r| serde_json::json!({"id":r.id,"title":r.title,"type":r.event_type,"date":r.d,"cost":r.c,"status":r.status,"location":r.location})).collect::<Vec<_>>();
+    let tasks = if pids.is_empty() { 0i64 } else {
+        sqlx::query_scalar!("SELECT count(*)::bigint FROM user_data.todo_tasks WHERE profile_id = ANY($1) AND is_completed=false", &pids).fetch_one(&s.pool).await.ok().flatten().unwrap_or(0)
+    };
+    Json(serde_json::json!({"ok":true,"profiles":pids.len(),"member_users":members,
+        "finance_month":{"income":fin_in,"expense":fin_out,"balance":fin_in-fin_out},
+        "meds_today":{"due":meds.0,"taken":meds.1},"tasks_pending":tasks,"upcoming_events":events}))
+}
+
+// Semua user_id dalam satu keluarga: root + seluruh keturunan (kakek→ortua→anak→cucu), rekursif.
+async fn family_user_ids(pool: &sqlx::PgPool, root: i32) -> Vec<i32> {
+    sqlx::query_scalar::<_, i32>(
+        "WITH RECURSIVE t AS (SELECT id FROM master.users WHERE id=$1 \
+         UNION ALL SELECT u.id FROM master.users u JOIN t ON u.parent_user_id=t.id) SELECT id FROM t")
+        .bind(root).fetch_all(pool).await.unwrap_or_else(|_| vec![root])
+}
+
+// GET /api/family/members?user_id= — semua keturunan (multi-generasi) + profil masing-masing
 async fn family_members(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let rows = sqlx::query!("SELECT id, username, email, member_role, phone FROM master.users WHERE parent_user_id=$1 ORDER BY id", uid).fetch_all(&s.pool).await.unwrap_or_default();
-    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"username":r.username,"email":r.email,"member_role":r.member_role,"phone":r.phone})).collect();
+    let rows = sqlx::query!(
+        "WITH RECURSIVE t AS ( \
+           SELECT id, username, email, member_role, phone, parent_user_id, 1 AS depth FROM master.users WHERE parent_user_id=$1 \
+           UNION ALL \
+           SELECT u.id, u.username, u.email, u.member_role, u.phone, u.parent_user_id, t.depth+1 \
+           FROM master.users u JOIN t ON u.parent_user_id=t.id) \
+         SELECT id, username, email, member_role, phone, parent_user_id, depth FROM t ORDER BY depth, id", uid)
+        .fetch_all(&s.pool).await.unwrap_or_default();
+    let uids: Vec<i32> = rows.iter().filter_map(|r| r.id).collect();
+    let profs = if uids.is_empty() { vec![] } else {
+        sqlx::query!("SELECT id, user_id, profile_name, age_group, linked_user_id FROM master.user_profiles WHERE user_id = ANY($1) ORDER BY id", &uids)
+            .fetch_all(&s.pool).await.unwrap_or_default()
+    };
+    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({
+        "id":r.id,"username":r.username,"email":r.email,"member_role":r.member_role,"phone":r.phone,
+        "parent_user_id":r.parent_user_id,"depth":r.depth,
+        "profiles":profs.iter().filter(|p| p.user_id==r.id).map(|p| serde_json::json!({"id":p.id,"profile_name":p.profile_name,"age_group":p.age_group,"linked_user_id":p.linked_user_id})).collect::<Vec<_>>()
+    })).collect();
     Json(serde_json::json!({"ok":true,"members":v}))
 }
 

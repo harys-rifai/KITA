@@ -60,13 +60,14 @@ Backend Rust (Axum + PostgreSQL) melayani **tiga antarmuka** dalam satu proses:
 - **Mode dewasa**: dashboard keuangan, transaksi (dengan atribusi per profil), scan struk OCR, cek penipuan, kuota freemium, ekspor CSV
 - **Manajemen keluarga oleh orang tua**: buat tugas/jadwal/obat/reminder untuk profil mana pun; atur rules per mode (tab & SOS)
 - **Financial planning** (`plan_finance.md`): `finance_plans` = anggaran per profil+kategori+bulan; `GET /api/finance/summary` (realisasi vs plan), `GET /api/finance/family` (akumulasi ke akun induk); UI rencana-vs-realisasi + rollup keluarga di web client
+- **Family management** (`plan_keluarga.md`): hierarki `users`→member `users`→`user_profiles` **multi-generasi** (kakek/nenek→ortua→anak→cucu via `parent_user_id` rekursif + `depth`); biodata lengkap, link profile↔user via `/api/family/link`; **Pohon Keluarga** + pemilih parent saat tambah anggota; **Kegiatan Keluarga** `family_events` (makan/perjalanan/kesehatan/pendidikan/ibadah/belanja — tanggal, biaya, peserta, status); `GET /api/family/overview` = ringkasan agregat (anggota, saldo bulan ini, obat hari ini, tugas pending, event mendatang)
 - **Offline-first client**: antrian `localStorage` → `POST /api/sync/push` (idempotent via `client_id`), auto-sync 60 dtk
 - **Admin CRUD**: 20 tabel (`/api/crud/*`) dengan typed form (date/time/datetime picker, number, datalist, boolean), auto-refresh + interval 30 dtk
 - **Alerts engine**: obat terlambat, stok menipis, geofence anak, sync gagal → `/api/alerts` + notification bell
 
 ### Database
 
-PostgreSQL `db_assitant`, schema `master` (users, profiles, config, versions) + `user_data` (transaksi, obat, jadwal, lokasi, plans). Migrasi: `scripts/migration_v2..v6.sql`, seed: `seed_v2.sql`.
+PostgreSQL `db_assitant`, schema `master` (users, profiles, config, versions) + `user_data` (transaksi, obat, jadwal, lokasi, plans, family_events). Migrasi: `scripts/migration_v2..v9.sql`, seed: `seed_v2.sql`, `seed_v4.sql` (data uji keluarga user 41).
 
 ### Menjalankan
 
@@ -77,3 +78,4 @@ sh run.sh   # DATABASE_URL default postgres://postgres:***@localhost:5006/db_ass
 ## Version Log
 - App v1.0.0 / Backend v1.0.0 (2026-12-24): initial KITA admin UI, reports, version tracking tables.
 - Web client + i18n + family management + finance plans (2026-12-29): port 8070, profile rules, finance_plans, /api/finance/* endpoints.
+- Family management system (2026-12-29): `family_events` + `/api/family/overview`, link profile↔user, biodata users, seed_v4 data uji.

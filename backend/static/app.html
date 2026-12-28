@@ -203,6 +203,11 @@ id:{
  'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?','m.deleted':'Data dihapus',
  'np.user':'Username login','np.userPh':'kosongkan = otomatis','np.mpass':'Password login','np.passPh':'kosongkan = dibuatkan',
  'np.link':'Akun User','np.linkNone':'— Tidak tertaut —','np.linkNew':'＋ Buat user baru (username/password di bawah)',
+ 'ov.title':'Ringkasan Keluarga','ov.profiles':'Profil','ov.members':'User anggota','ov.meds':'Obat hari ini','ov.tasks':'Tugas pending','ov.finance':'Keuangan bulan ini','ov.events':'Kegiatan mendatang',
+ 'ev.title':'Kegiatan Keluarga','ev.add':'＋ Kegiatan','ev.name':'Nama kegiatan','ev.type':'Jenis','ev.date':'Tanggal','ev.from':'Jam mulai','ev.to':'Jam selesai','ev.loc':'Lokasi','ev.cost':'Biaya (Rp)','ev.part':'Peserta','ev.notes':'Catatan','ev.status':'Status','ev.empty':'Belum ada kegiatan','ev.delConfirm':'Hapus kegiatan ini?','ev.edit':'Ubah','ev.del':'Hapus',
+ 'evt.acara':'🎉 Acara','evt.makanan':'🍚 Makan','evt.perjalanan':'🧳 Perjalanan','evt.kesehatan':'🏥 Kesehatan','evt.pendidikan':'📚 Pendidikan','evt.ibadah':'🕌 Ibadah','evt.belanja':'🛒 Belanja','evt.lainnya':'📌 Lainnya',
+ 'st.rencana':'Rencana','st.selesai':'Selesai','st.batal':'Dibatalkan',
+ 'np.parent':'Parent / wali','np.parentSelf':'— Akun saya (kepala keluarga) —','tree.title':'Pohon Keluarga','gen.d1':'Anak','gen.d2':'Cucu','gen.d3':'Cicit','gen.d4':'Keturunan',
  'cred.title':'Akun Anggota Dibuat','cred.sub':'Simpan kredensial untuk','cred.user':'Username','cred.pass':'Password','cred.warn':'Simpan baik-baik — password ini hanya ditampilkan sekali.','m.close':'Tutup','pm.adultOnly':'Hanya mode Dewasa yang bisa mengelola anggota',
  'bio.birth':'Tanggal lahir','bio.gender':'Jenis kelamin','bio.job':'Pekerjaan','bio.religion':'Agama','bio.addr':'Alamat','bio.emerg':'Kontak darurat',
  'pw.forgot':'Lupa password?','pw.change':'🔑 Ganti Password','pw.titleF':'Reset Password','pw.titleC':'Ganti Password','pw.old':'Password lama','pw.new':'Password baru','pw.confirm':'Ulangi password baru','pw.submit':'Simpan','pw.errFill':'Isi semua field (password min 4)','pw.done':'Password berhasil disimpan','pw.fail':'Gagal — periksa data','pw.mismatch':'Konfirmasi password tidak sama','pw.forgotSub':'Masukkan email + no. HP terdaftar untuk reset password.',
@@ -252,6 +257,11 @@ en:{
  'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?','m.deleted':'Data deleted',
  'np.user':'Login username','np.userPh':'empty = auto','np.mpass':'Login password','np.passPh':'empty = generated',
  'np.link':'User account','np.linkNone':'— Not linked —','np.linkNew':'+ Create new user (username/password below)',
+ 'ov.title':'Family Overview','ov.profiles':'Profiles','ov.members':'Member users','ov.meds':'Meds today','ov.tasks':'Pending tasks','ov.finance':'This month','ov.events':'Upcoming events',
+ 'ev.title':'Family Events','ev.add':'＋ Event','ev.name':'Event name','ev.type':'Type','ev.date':'Date','ev.from':'Start time','ev.to':'End time','ev.loc':'Location','ev.cost':'Cost (Rp)','ev.part':'Participants','ev.notes':'Notes','ev.status':'Status','ev.empty':'No events yet','ev.delConfirm':'Delete this event?','ev.edit':'Edit','ev.del':'Delete',
+ 'evt.acara':'🎉 Event','evt.makanan':'🍚 Meal','evt.perjalanan':'🧳 Trip','evt.kesehatan':'🏥 Health','evt.pendidikan':'📚 Education','evt.ibadah':'🕌 Worship','evt.belanja':'🛒 Shopping','evt.lainnya':'📌 Other',
+ 'st.rencana':'Planned','st.selesai':'Done','st.batal':'Cancelled',
+ 'np.parent':'Parent / guardian','np.parentSelf':'— My account (family head) —','tree.title':'Family Tree','gen.d1':'Child','gen.d2':'Grandchild','gen.d3':'Great-grandchild','gen.d4':'Descendant',
  'cred.title':'Member Account Created','cred.sub':'Save credentials for','cred.user':'Username','cred.pass':'Password','cred.warn':'Save these — the password is shown only once.','m.close':'Close','pm.adultOnly':'Only Adult mode can manage members',
  'bio.birth':'Birth date','bio.gender':'Gender','bio.job':'Occupation','bio.religion':'Religion','bio.addr':'Address','bio.emerg':'Emergency contact',
  'pw.forgot':'Forgot password?','pw.change':'🔑 Change Password','pw.titleF':'Reset Password','pw.titleC':'Change Password','pw.old':'Current password','pw.new':'New password','pw.confirm':'Repeat new password','pw.submit':'Save','pw.errFill':'Fill all fields (min 4 chars)','pw.done':'Password saved','pw.fail':'Failed — check your data','pw.mismatch':'Passwords do not match','pw.forgotSub':'Enter your registered email + phone number to reset.',
@@ -383,7 +393,8 @@ let editingProfile=null, editingProfileLink=null;
 async function profileForm(p){
   editingProfile=p?p.id:null; editingProfileLink=p?(p.linked_user_id||null):null;
   const members=((await api('/api/family/members?user_id='+session.user_id))||{}).members||[];
-  const memOpts=members.map(m=>`<option value="${m.id}"${p&&p.linked_user_id===m.id?' selected':''}>${m.username||m.email||('user '+m.id)} · ${m.member_role||''}</option>`).join('');
+  const memOpts=members.map(m=>`<option value="${m.id}"${p&&p.linked_user_id===m.id?' selected':''}>${'—'.repeat(Math.min(m.depth||1,4))} ${m.username||m.email||('user '+m.id)} · ${m.member_role||''}</option>`).join('');
+  const parentOpts=`<option value="${session.user_id}">${t('np.parentSelf')}</option>`+members.map(m=>`<option value="${m.id}">${'—'.repeat(Math.min(m.depth||1,4))} ${m.username||m.email||('user '+m.id)}</option>`).join('');
   const linkSel=p
     ? `<option value="">${t('np.linkNone')}</option>${memOpts}`
     : `<option value="">${t('np.linkNew')}</option>${memOpts}`;
@@ -395,7 +406,8 @@ async function profileForm(p){
       <option value="senior"${p&&p.age_group==='senior'?' selected':''}>${t('grp.senior')}</option></select></div>
     <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4" placeholder="${p&&p.pin_security?'••••':'—'}"></div>
     <div class="field"><label>${t('np.link')}</label><select id="npLink" onchange="npLinkChanged()">${linkSel}</select></div>
-    ${p?'':`<div id="npCreds"><div class="field"><label>${t('np.user')}</label><input id="npUser" maxlength="50" placeholder="${t('np.userPh')}"></div>
+    ${p?'':`<div id="npCreds"><div class="field"><label>${t('np.parent')}</label><select id="npParent">${parentOpts}</select></div>
+    <div class="field"><label>${t('np.user')}</label><input id="npUser" maxlength="50" placeholder="${t('np.userPh')}"></div>
     <div class="field"><label>${t('np.mpass')}</label><input id="npPass" type="text" minlength="4" placeholder="${t('np.passPh')}"></div></div>`}
     <button class="btn" onclick="saveProfile()">${t('m.save')}</button>`);
 }
@@ -483,7 +495,7 @@ async function saveProfile(){
     else toast(t('saveFail'),true);
     return;
   }
-  const data={parent_user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
+  const data={parent_user_id:Number($('npParent')?$('npParent').value:session.user_id),profile_name:name,age_group:$('npGroup').value};
   if(pin)data.pin_security=pin.slice(0,4);
   const un=$('npUser')?$('npUser').value.trim():'';if(un)data.username=un;
   const mp=$('npPass')?$('npPass').value:'';if(mp)data.password=mp;
@@ -575,8 +587,20 @@ function renderAdultTx(){
 }
 function renderAdultFamily(){
   const kids=Object.keys(DB.child_schedules.reduce((a,s)=>{if(s.profile_id)a[s.profile_id]=1;return a},{}));
-  $('view').innerHTML=`<div class="sec">${t('a.monitor')}</div><div id="famBox"><div class="empty">${t('a.loading')}</div></div>
+  $('view').innerHTML=`<div class="sec">${t('a.monitor')}</div>
+    <div class="grid c3" id="ovBar" style="margin-bottom:14px"></div>
+    <div id="famBox"><div class="empty">${t('a.loading')}</div></div>
+    <div class="sec">${t('ev.title')} <button class="btn ghost small" style="float:right" onclick="eventForm(null)">${t('ev.add')}</button></div><div id="evBox"></div>
+    <div class="sec">${t('tree.title')}</div><div id="treeBox"></div>
     <div class="sec">${t('a.kidLoc')}</div><div id="locBox"></div>`;
+  api('/api/family/overview?user_id='+session.user_id).then(o=>{
+    const b=$('ovBar');if(!b||!o)return;
+    const fm=o.finance_month||{},md=o.meds_today||{};
+    b.innerHTML=`<div class="mini"><b style="font-size:16px">${o.profiles||0}+${o.member_users||0}</b><span>${t('ov.profiles')}</span></div>
+    <div class="mini"><b style="font-size:16px;color:${(fm.balance||0)>=0?'var(--ok)':'var(--bad)'}">${fmt(fm.balance||0)}</b><span>${t('ov.finance')}</span></div>
+    <div class="mini"><b style="font-size:16px">${md.taken||0}/${md.due||0}</b><span>${t('ov.meds')}</span></div>`;
+  });
+  loadAppEvents();loadAppTree();
   const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
   let html='';
   childProfiles.forEach(p=>{
@@ -688,6 +712,51 @@ function markMed(medId){
   });
   renderSeniorHome();
   // jangan sync langsung — beri window 5 detik untuk undo (offline-first queue)
+}
+async function loadAppTree(){
+  const b=$('treeBox');if(!b)return;
+  const r=await api('/api/family/members?user_id='+session.user_id);const ms=(r&&r.members)||[];
+  const roleEmoji=ro=>ro==='senior'?'👴':ro==='adult'?'🧑':'🧒';
+  const gen=d=>t('gen.d'+(d>=4?'4':d));
+  b.innerHTML=`<div class="row-card"><div class="ic">🏠</div><div class="tx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span></div></div>`
+    +ms.map(m=>`<div class="row-card"><div class="ic">${roleEmoji(m.member_role)}</div>
+      <div class="tx"><b>${'—'.repeat(Math.min(m.depth||1,3))} ${esc(m.username||m.email||('user '+m.id))}</b><span>${gen(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span></div></div>`).join('')
+    ||`<div class="empty">${t('picker.empty')}</div>`;
+}
+/* ---- family events ---- */
+const EVTYPES=['acara','makanan','perjalanan','kesehatan','pendidikan','ibadah','belanja','lainnya'];
+const evtEmoji=tp=>({acara:'🎉',makanan:'🍚',perjalanan:'🧳',kesehatan:'🏥',pendidikan:'📚',ibadah:'🕌',belanja:'🛒',lainnya:'📌'}[tp]||'📌');
+async function loadAppEvents(){
+  const evs=((await api('/api/crud/family_events'))||[]).filter(e=>e.user_id===session.user_id).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
+  const b=$('evBox');if(!b)return;
+  const today=new Date().toISOString().slice(0,10);
+  const list=evs.filter(e=>(e.event_date||'')>=today&&e.status!=='batal').concat(evs.filter(e=>(e.event_date||'')<today||e.status==='batal').reverse());
+  b.innerHTML=list.map(e=>`<div class="row-card"><div class="ic">${evtEmoji(e.event_type)}</div>
+    <div class="tx"><b>${esc(e.title)}</b><span>${esc((e.event_date||'').slice(0,10))}${e.location?' • '+esc(e.location):''} • ${fmt(e.cost)}</span></div>
+    <button class="btn ghost small" onclick="eventFormById(${e.id})">✏️</button></div>`).join('')||`<div class="empty">${t('ev.empty')}</div>`;
+}
+async function eventFormById(id){const e=await api('/api/crud/family_events/'+id);if(e)eventForm(e);}
+function eventForm(e){
+  const d=e||{};
+  openModal(`<h2 style="margin-bottom:14px">${e?t('ev.edit'):t('ev.add')}</h2>
+    <div class="field"><label>${t('ev.name')} *</label><input id="evTitle" value="${esc(d.title||'')}"></div>
+    <div class="field"><label>${t('ev.type')}</label><select id="evType">${EVTYPES.map(tp=>`<option value="${tp}"${d.event_type===tp?' selected':''}>${t('evt.'+tp)}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('ev.date')} *</label><input id="evDate" type="date" value="${esc((d.event_date||'').slice(0,10))}"></div>
+    <div class="grid c2"><div class="field"><label>${t('ev.from')}</label><input id="evStart" type="time" value="${esc(String(d.start_time||'').slice(0,5))}"></div>
+    <div class="field"><label>${t('ev.to')}</label><input id="evEnd" type="time" value="${esc(String(d.end_time||'').slice(0,5))}"></div></div>
+    <div class="field"><label>${t('ev.loc')}</label><input id="evLoc" value="${esc(d.location||'')}"></div>
+    <div class="field"><label>${t('ev.cost')}</label><input id="evCost" type="number" value="${d.cost??''}"></div>
+    <div class="field"><label>${t('ev.notes')}</label><input id="evNotes" value="${esc(d.notes||'')}"></div>
+    <button class="btn" onclick="saveEvent(${e?e.id:'null'})">${t('m.save')}</button>`);
+}
+async function saveEvent(id){
+  const title=$('evTitle').value.trim();if(!title)return toast(t('np.nameReq'),true);
+  const data={user_id:session.user_id,title,event_type:$('evType').value,event_date:$('evDate').value||null,
+    start_time:$('evStart').value||null,end_time:$('evEnd').value||null,location:$('evLoc').value||null,
+    cost:Number($('evCost').value)||0,notes:$('evNotes').value||null,status:$('evStatus')?$('evStatus').value:'rencana'};
+  const r=id?await api('/api/crud/family_events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+         :await api('/api/crud/family_events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(r&&(r.ok||r.ok!==false)){closeModal();loadAppEvents();toast(t('np.done'));}else toast(t('saveFail'),true);
 }
 function renderSeniorFamily(){
   $('view').innerHTML=`<div class="sec">${t('s.family')}</div>

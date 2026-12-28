@@ -89,6 +89,7 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/password/change", axum::routing::post(password_change))
         .route("/api/password/forgot", axum::routing::post(password_forgot))
         .route("/api/password/reset", axum::routing::post(password_reset))
+        .route("/api/family/member", axum::routing::post(family_member_add).get(family_members))
         .route("/api/sos", axum::routing::post(sos))
         .route("/api/scam/check", axum::routing::post(scam_check))
         .route("/api/bills/detect", get(bills_detect))
@@ -755,6 +756,50 @@ async fn password_reset(axum::extract::State(s): axum::extract::State<Arc<AppSta
         Ok(_) => Json(serde_json::json!({"ok":true})),
         Err(e) => Json(serde_json::json!({"ok":false,"error":e})),
     }
+}
+
+// POST /api/family/member — orang tua menambah anggota: buat users row (parent_user_id) + user_profiles tertaut
+async fn family_member_add(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
+    let parent_id: i32 = body.get("parent_user_id").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    let name = body.get("profile_name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let role = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("child");
+    if parent_id == 0 || name.is_empty() { return Json(serde_json::json!({"ok":false,"error":"parent_user_id & profile_name wajib"})); }
+    if !["adult","child","senior"].contains(&role) { return Json(serde_json::json!({"ok":false,"error":"age_group harus adult|child|senior"})); }
+    let parent = sqlx::query!("SELECT id FROM master.users WHERE id=$1", parent_id).fetch_optional(&s.pool).await.unwrap_or(None);
+    if parent.is_none() { return Json(serde_json::json!({"ok":false,"error":"parent tidak ditemukan"})); }
+    // username opsional → auto-generate dari nama; harus unik
+    let mut username = body.get("username").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if username.is_empty() {
+        let base: String = name.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+        username = format!("{}_{}", base.chars().take(20).collect::<String>(), parent_id);
+    }
+    let dup = sqlx::query!("SELECT id FROM master.users WHERE username=$1", username).fetch_optional(&s.pool).await.unwrap_or(None);
+    if dup.is_some() { return Json(serde_json::json!({"ok":false,"error":"username sudah dipakai"})); }
+    // password opsional → random 8 hex (bisa diganti member nanti via ganti password)
+    let pass = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
+    let pass = if pass.len() >= 4 { pass.to_string() } else {
+        format!("{:08x}", (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64) ^ (parent_id as u64))
+    };
+    let hash = bcrypt::hash(&pass, 10).unwrap_or_default();
+    let phone = body.get("phone").and_then(|v| v.as_str());
+    let pin = body.get("pin_security").and_then(|v| v.as_str()).map(|x| x.chars().take(4).collect::<String>()).filter(|x| !x.is_empty());
+    let email = body.get("email").and_then(|v| v.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
+    let em: Option<&str> = email.as_deref();
+    let row = sqlx::query!(
+        "INSERT INTO master.users (email, username, phone, password_hash, subscription_status, parent_user_id, member_role) VALUES ($1,$2,$3,$4,'family',$5,$6) RETURNING id",
+        em, username, phone, hash, parent_id, role).fetch_one(&s.pool).await;
+    let Ok(u) = row else { return Json(serde_json::json!({"ok":false,"error":"gagal membuat user anggota"})); };
+    let _ = sqlx::query!(
+        "INSERT INTO master.user_profiles (user_id, profile_name, age_group, pin_security, linked_user_id) VALUES ($1,$2,$3,$4,$5)",
+        parent_id, name, role, pin, u.id).execute(&s.pool).await;
+    Json(serde_json::json!({"ok":true,"user_id":u.id,"username":username,"generated_password":if body.get("password").and_then(|v|v.as_str()).unwrap_or("").len()>=4 {serde_json::Value::Null}else{serde_json::json!(pass)}}))
+}
+// GET /api/family/members?user_id= — daftar user anggota di bawah parent
+async fn family_members(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
+    let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let rows = sqlx::query!("SELECT id, username, email, member_role, phone FROM master.users WHERE parent_user_id=$1 ORDER BY id", uid).fetch_all(&s.pool).await.unwrap_or_default();
+    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"username":r.username,"email":r.email,"member_role":r.member_role,"phone":r.phone})).collect();
+    Json(serde_json::json!({"ok":true,"members":v}))
 }
 
 // ===================== CLIENT APP ENDPOINTS =====================

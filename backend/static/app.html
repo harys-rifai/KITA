@@ -193,6 +193,8 @@ id:{
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar',
  'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan','saveFail':'Gagal menyimpan',
  'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?','m.deleted':'Data dihapus',
+ 'np.user':'Username login','np.userPh':'kosongkan = otomatis','np.mpass':'Password login','np.passPh':'kosongkan = dibuatkan',
+ 'cred.title':'Akun Anggota Dibuat','cred.sub':'Simpan kredensial untuk','cred.user':'Username','cred.pass':'Password','cred.warn':'Simpan baik-baik — password ini hanya ditampilkan sekali.','m.close':'Tutup',
  'pw.forgot':'Lupa password?','pw.change':'🔑 Ganti Password','pw.titleF':'Reset Password','pw.titleC':'Ganti Password','pw.old':'Password lama','pw.new':'Password baru','pw.confirm':'Ulangi password baru','pw.submit':'Simpan','pw.errFill':'Isi semua field (password min 4)','pw.done':'Password berhasil disimpan','pw.fail':'Gagal — periksa data','pw.mismatch':'Konfirmasi password tidak sama','pw.forgotSub':'Masukkan email + no. HP terdaftar untuk reset password.',
  'picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
@@ -238,6 +240,8 @@ en:{
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out',
  'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved','saveFail':'Failed to save',
  'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?','m.deleted':'Data deleted',
+ 'np.user':'Login username','np.userPh':'empty = auto','np.mpass':'Login password','np.passPh':'empty = generated',
+ 'cred.title':'Member Account Created','cred.sub':'Save credentials for','cred.user':'Username','cred.pass':'Password','cred.warn':'Save these — the password is shown only once.','m.close':'Close',
  'pw.forgot':'Forgot password?','pw.change':'🔑 Change Password','pw.titleF':'Reset Password','pw.titleC':'Change Password','pw.old':'Current password','pw.new':'New password','pw.confirm':'Repeat new password','pw.submit':'Save','pw.errFill':'Fill all fields (min 4 chars)','pw.done':'Password saved','pw.fail':'Failed — check your data','pw.mismatch':'Passwords do not match','pw.forgotSub':'Enter your registered email + phone number to reset.',
  'picker.empty':'No profiles yet. Register first to create one.',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
@@ -371,6 +375,8 @@ function profileForm(p){
       <option value="child"${p&&p.age_group==='child'?' selected':''}>${t('grp.child')}</option>
       <option value="senior"${p&&p.age_group==='senior'?' selected':''}>${t('grp.senior')}</option></select></div>
     <div class="field"><label>${t('np.pin')}</label><input id="npPin" type="password" inputmode="numeric" maxlength="4" placeholder="${p&&p.pin_security?'••••':'—'}"></div>
+    ${p?'':`<div class="field"><label>${t('np.user')}</label><input id="npUser" maxlength="50" placeholder="${t('np.userPh')}"></div>
+    <div class="field"><label>${t('np.mpass')}</label><input id="npPass" type="text" minlength="4" placeholder="${t('np.passPh')}"></div>`}
     <button class="btn" onclick="saveProfile()">${t('m.save')}</button>`);
 }
 function createProfile(){ profileForm(null); }
@@ -438,11 +444,25 @@ async function saveProfile(){
     else toast(t('saveFail'),true);
     return;
   }
-  const data={user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
+  const data={parent_user_id:session.user_id,profile_name:name,age_group:$('npGroup').value};
   if(pin)data.pin_security=pin.slice(0,4);
-  const r=await post('/api/crud/user_profiles',data);
-  if(r&&r.ok!==false){closeModal();showPicker();toast(t('np.done'));}
-  else toast(t('saveFail'),true);
+  const un=$('npUser')?$('npUser').value.trim():'';if(un)data.username=un;
+  const mp=$('npPass')?$('npPass').value:'';if(mp)data.password=mp;
+  const r=await post('/api/family/member',data);
+  if(r&&r.ok){
+    closeModal();showPicker();
+    if(r.generated_password)showCreds(r.username,r.generated_password,name);
+    else toast(t('np.done'));
+  }
+  else toast(r?r.error||t('saveFail'):t('saveFail'),true);
+}
+function showCreds(username,password,name){
+  openModal(`<h2 style="margin-bottom:10px">${t('cred.title')}</h2>
+    <p class="sub" style="margin-bottom:12px">${t('cred.sub')} <b>${esc(name)}</b></p>
+    <div class="card" style="background:var(--bg)"><div class="field"><label>${t('cred.user')}</label><div style="font-family:monospace;font-weight:700">${esc(username)}</div></div>
+    <div class="field"><label>${t('cred.pass')}</label><div style="font-family:monospace;font-weight:700">${esc(password)}</div></div></div>
+    <p class="sub" style="margin-top:8px;font-size:12px">${t('cred.warn')}</p>
+    <button class="btn" style="margin-top:14px" onclick="closeModal()">${t('m.close')||'Tutup'}</button>`);
 }
 function enterApp(p){
   profile=p;S.set('kita_profile',p);

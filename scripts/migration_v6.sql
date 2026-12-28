@@ -1,8 +1,8 @@
 -- migration_v6: financial plans per user/profile/category/month
 CREATE TABLE IF NOT EXISTS user_data.finance_plans (
   id serial PRIMARY KEY,
-  user_id integer NOT NULL REFERENCES master.users(id) ON DELETE CASCADE,
-  profile_id integer REFERENCES master.user_profiles(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES master.users(id) ON DELETE CASCADE,
+  profile_id uuid REFERENCES master.user_profiles(id) ON DELETE CASCADE,
   category varchar(100) NOT NULL,
   planned_amount numeric NOT NULL,
   period_month date,

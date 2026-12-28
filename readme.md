@@ -65,11 +65,13 @@ Backend Rust (Axum + PostgreSQL) melayani **tiga antarmuka** dalam satu proses:
 - **Admin CRUD**: 20 tabel (`/api/crud/*`) dengan typed form (date/time/datetime picker, number, datalist, boolean), auto-refresh + interval 30 dtk
 - **Alerts engine**: obat terlambat, stok menipis, geofence anak, sync gagal → `/api/alerts` + notification bell
 
-### Database
+### Database 
 
 PostgreSQL `db_assitant`, schema `master` (users, profiles, config, versions) + `user_data` (transaksi, obat, jadwal, lokasi, plans, family_events). Migrasi: `scripts/migration_v2..v9.sql`, seed: `seed_v2.sql`, `seed_v4.sql` (data uji keluarga user 41).
 
 ### Menjalankan
+
+Backend membutuhkan Rust dan Cargo (`rustup`); di Windows, jalankan dari Git Bash dan buka ulang terminal setelah menginstal Rust.
 
 ```bash
 sh run.sh   # DATABASE_URL default postgres://postgres:***@localhost:5006/db_assitant

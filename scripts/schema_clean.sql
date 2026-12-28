@@ -1,5 +1,5 @@
-Berikut adalah Skrip SQL Lengkap dan Terpadu untuk database PostgreSQL (db_assistant @ Port 5006, User: postgres, Pass: Password09!).
-Skrip ini menggabungkan seluruh tabel yang telah dirancang, dipisahkan secara rapi ke dalam dua skema: master (akun, perangkat, keamanan, tagihan) dan user_data (transaksi, jadwal, lokasi, sinkronisasi, telemetri).
+-- Berikut adalah Skrip SQL Lengkap dan Terpadu untuk database PostgreSQL (db_assistant @ Port 5006, User: postgres, Pass: Password09!).
+-- Skrip ini menggabungkan seluruh tabel yang telah dirancang, dipisahkan secara rapi ke dalam dua skema: master (akun, perangkat, keamanan, tagihan) dan user_data (transaksi, jadwal, lokasi, sinkronisasi, telemetri).
 -- =================================================================
 -- 1. INISIALISASI SKEMA
 -- =================================================================

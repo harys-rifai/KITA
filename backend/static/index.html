@@ -797,7 +797,7 @@ function cellHtml(col, v, sample){
   return str;
 }
 
-const CRUD_TABLES = new Set(['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions']);
+const CRUD_TABLES = new Set(['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions','finance_plans']);
 
 function tableHtml(rows, prefix) {
   const cols = colsOf(rows);
@@ -847,7 +847,7 @@ async function renderTable(table) {
 }
 
 async function loadTables() {
-  const tables = ['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions'];
+  const tables = ['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions','finance_plans'];
   await Promise.all(tables.map(t => loadTable(t).then(() => renderTable(t))));
 }
 

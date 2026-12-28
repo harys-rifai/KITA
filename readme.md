@@ -41,5 +41,39 @@ Fokus: Skalabilitas dan model bisnis langganan bulanan.
 Fitur:
 Mode "Keluarga" (Orang tua bisa memantau progres belajar anak dan jadwal obat kakek/nenek dari satu akun dewasa).
 Paket langganan bulanan terjangkau untuk akses kuota AI tanpa batas.
+## Implementasi Saat Ini (2026-12-29)
+
+Backend Rust (Axum + PostgreSQL) melayani **tiga antarmuka** dalam satu proses:
+
+| Port | Isi |
+|---|---|
+| `:8080` | Admin dashboard (`/`) + mobile-style app (`/app`) + semua API |
+| `:8070` | Web client user (`web/index.html`) — layout desktop, semua fitur |
+
+### Fitur yang sudah jalan
+
+- **Autentikasi**: login/register dengan email **atau username**, bcrypt; lupa password (verifikasi HP), ganti password, reset oleh admin; session persist saat refresh
+- **Multi-bahasa**: ID/EN di ketiga UI (`localStorage: kita_lang`)
+- **Profil keluarga betingkat**: `users` (akun login) → `user_profiles` (anggota: adult/child/senior + PIN opsional + `settings.rules`). Orang tua mengelola semua dari halaman picker / tab Keluarga
+- **Mode anak**: quest board (tugas + jadwal), poin, Pohon Kebaikan, **Dompet uang saku** (mutasi `transactions.profile_id`)
+- **Mode lansia**: tombol obat raksasa + undo 5 detik, reminder, SOS FAB
+- **Mode dewasa**: dashboard keuangan, transaksi (dengan atribusi per profil), scan struk OCR, cek penipuan, kuota freemium, ekspor CSV
+- **Manajemen keluarga oleh orang tua**: buat tugas/jadwal/obat/reminder untuk profil mana pun; atur rules per mode (tab & SOS)
+- **Financial planning** (`plan_finance.md`): `finance_plans` = anggaran per profil+kategori+bulan; `GET /api/finance/summary` (realisasi vs plan), `GET /api/finance/family` (akumulasi ke akun induk); UI rencana-vs-realisasi + rollup keluarga di web client
+- **Offline-first client**: antrian `localStorage` → `POST /api/sync/push` (idempotent via `client_id`), auto-sync 60 dtk
+- **Admin CRUD**: 20 tabel (`/api/crud/*`) dengan typed form (date/time/datetime picker, number, datalist, boolean), auto-refresh + interval 30 dtk
+- **Alerts engine**: obat terlambat, stok menipis, geofence anak, sync gagal → `/api/alerts` + notification bell
+
+### Database
+
+PostgreSQL `db_assitant`, schema `master` (users, profiles, config, versions) + `user_data` (transaksi, obat, jadwal, lokasi, plans). Migrasi: `scripts/migration_v2..v6.sql`, seed: `seed_v2.sql`.
+
+### Menjalankan
+
+```bash
+sh run.sh   # DATABASE_URL default postgres://postgres:***@localhost:5006/db_assitant
+```
+
 ## Version Log
 - App v1.0.0 / Backend v1.0.0 (2026-12-24): initial KITA admin UI, reports, version tracking tables.
+- Web client + i18n + family management + finance plans (2026-12-29): port 8070, profile rules, finance_plans, /api/finance/* endpoints.

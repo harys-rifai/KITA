@@ -202,40 +202,49 @@ async fn report_finance(axum::extract::State(s): axum::extract::State<Arc<AppSta
 // GET /api/finance/summary?user_id=&profile_id= — rekap keuangan scope tertentu + plan vs realisasi
 async fn finance_summary(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let pid = q.get("profile_id").and_then(|v| v.parse::<i32>().ok());
+    // profile_id: absent=semua, "null"=akun umum (IS NULL), angka=profil tsb
+    let pid_param = q.get("profile_id").map(|s| s.as_str());
+    let pid_num = pid_param.and_then(|s| s.parse::<i32>().ok());
     let mstart = q.get("month").cloned().unwrap_or_else(|| chrono::Utc::now().format("%Y-%m").to_string());
     let month_start = format!("{}-01", mstart);
-    // placeholder: $1=user, $2=profile_id (jika ada), lalu $N=month_start
-    let pf = if pid.is_some() { " AND profile_id=$2" } else { "" };
-    let mph = if pid.is_some() { "$3" } else { "$2" };
+    let (pf, mph) = match pid_param {
+        None => ("", "$2"),
+        Some("null") => (" AND profile_id IS NULL", "$2"),
+        Some(_) => (" AND profile_id=$2", "$3"),
+    };
     let sql = format!(" FROM user_data.transactions WHERE user_id=$1{} AND transaction_date >= {}::date AND transaction_date < ({}::date + interval '1 month')", pf, mph, mph);
     macro_rules! bindbase {
         ($query:expr) => {{
             let mut qq = $query.bind(uid);
-            if let Some(p) = pid { qq = qq.bind(p); }
+            if pid_num.is_some() { qq = qq.bind(pid_num.unwrap()); }
             qq.bind(month_start.clone())
         }};
     }
-    let qsum = format!("SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8 inc, COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8 exp, COUNT(*)::int cnt {}", sql);
+    let qsum = format!("SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8 inc, COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8 exp, COUNT(*)::bigint cnt {}", sql);
     let row = bindbase!(sqlx::query_as::<_, (f64,f64,i64)>(&qsum)).fetch_one(&s.pool).await;
-    let qcat = format!("SELECT COALESCE(category,'Lainnya') cat, transaction_type ty, SUM(amount)::float8 amt, COUNT(*)::int n {} GROUP BY 1,2 ORDER BY amt DESC", sql);
+    let qcat = format!("SELECT COALESCE(category,'Lainnya') cat, transaction_type ty, SUM(amount)::float8 amt, COUNT(*)::bigint n {} GROUP BY 1,2 ORDER BY amt DESC", sql);
     let cats = bindbase!(sqlx::query_as::<_, (String,String,f64,i64)>(&qcat)).fetch_all(&s.pool).await.unwrap_or_default();
     // plans + realisasi
     let qplan = "SELECT id, profile_id, category, planned_amount::float8, period_month::text, notes FROM user_data.finance_plans WHERE user_id=$1 AND is_active AND (period_month IS NULL OR period_month=$2::date)".to_string();
     let plans_raw = sqlx::query_as::<_, (i32,Option<i32>,String,f64,Option<String>,Option<String>)>(&qplan).bind(uid).bind(month_start.clone()).fetch_all(&s.pool).await.unwrap_or_default();
     let mut plans = Vec::new();
     for (id,ppid,cat,planned,pm,notes) in plans_raw {
-        if let Some(want)=pid { if ppid!=Some(want) && ppid.is_some() { continue } }
+        if let Some(want)=pid_num { if ppid!=Some(want) && ppid.is_some() { continue } }
         // actual = pengeluaran kategori tsb dalam scope
-        let qa = format!("SELECT COALESCE(SUM(amount),0)::float8 FROM user_data.transactions WHERE user_id=$1 AND category=$2 AND transaction_type<>'income' AND transaction_date>=$4::date AND transaction_date<($4::date+interval '1 month'){}", if pid.is_some(){" AND profile_id=$3"}else{""});
+        let (paf, pam) = match pid_param {
+            None => ("", "$3"),
+            Some("null") => (" AND profile_id IS NULL", "$3"),
+            Some(_) => (" AND profile_id=$3", "$4"),
+        };
+        let qa = format!("SELECT COALESCE(SUM(amount),0)::float8 FROM user_data.transactions WHERE user_id=$1 AND category=$2 AND transaction_type<>'income' AND transaction_date>={}::date AND transaction_date<({}::date+interval '1 month'){}", pam, pam, paf);
         let mut q = sqlx::query_scalar::<_,f64>(&qa).bind(uid).bind(&cat);
-        if let Some(p)=pid { q=q.bind(p); }
+        if pid_num.is_some() { q=q.bind(pid_num.unwrap()); }
         let actual = q.bind(month_start.clone()).fetch_one(&s.pool).await.unwrap_or(0.0);
         plans.push(serde_json::json!({"id":id,"profile_id":ppid,"category":cat,"planned":planned,"actual":actual,"period_month":pm,"notes":notes}));
     }
     let (inc,exp,_cnt) = row.unwrap_or((0.0,0.0,0));
     Json(serde_json::json!({
-        "ok":true,"user_id":uid,"profile_id":pid,"month":mstart,
+        "ok":true,"user_id":uid,"profile_id":pid_num,"month":mstart,
         "income":inc,"expense":exp,"balance":inc-exp,
         "by_category":cats.iter().map(|(c,t,a,n)| serde_json::json!({"category":c,"type":t,"amount":a,"count":n})).collect::<Vec<_>>(),
         "plans":plans
@@ -249,7 +258,7 @@ async fn finance_family(axum::extract::State(s): axum::extract::State<Arc<AppSta
         "SELECT p.id, p.profile_name, p.age_group,
            COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type='income'),0)::float8,
            COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_type<>'income'),0)::float8,
-           COUNT(t.id)::int
+           COUNT(t.id)::bigint
          FROM master.user_profiles p
          LEFT JOIN user_data.transactions t ON t.profile_id=p.id AND t.user_id=$1
            AND t.transaction_date >= date_trunc('month', now())
@@ -257,7 +266,7 @@ async fn finance_family(axum::extract::State(s): axum::extract::State<Arc<AppSta
     ).bind(uid).fetch_all(&s.pool).await.unwrap_or_default();
     let acc = sqlx::query_as::<_, (f64,f64,i64)>(
         "SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type='income'),0)::float8,
-                COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8, COUNT(*)::int
+                COALESCE(SUM(amount) FILTER (WHERE transaction_type<>'income'),0)::float8, COUNT(*)::bigint
          FROM user_data.transactions WHERE user_id=$1 AND profile_id IS NULL
            AND transaction_date >= date_trunc('month', now())"
     ).bind(uid).fetch_one(&s.pool).await.unwrap_or((0.0,0.0,0));

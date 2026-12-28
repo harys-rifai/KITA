@@ -248,6 +248,8 @@ id:{
  'fam.for':'Untuk profil','fam.actName':'Nama kegiatan','fam.day':'Hari','fam.from':'Mulai','fam.to':'Selesai','fam.actType':'Tipe','fam.notes':'Catatan',
  'fam.medName':'Nama obat','fam.dosage':'Dosis / instruksi','fam.schedTimes':'Jam minum (mis. 08:00,20:00)','fam.repeat':'Pengulangan','fam.stock':'Stok',
  'fam.remTitle':'Judul reminder','fam.time':'Jam','fam.rulesTitle':'Aturan untuk profil ini','fam.sos':'Tombol SOS',
+ 'nav.wallet':'Dompet','w.title':'Dompet Uang Saku','w.sub':'Saldo & mutasi keuanganmu','w.in':'Masuk','w.out':'Keluar','w.balance':'Saldo','w.history':'Riwayat','w.empty':'Belum ada transaksi',
+ 'fin.account':'Akun (umum)','fin.for':'Untuk','fin.plan':'Plan','fin.in':'Pemasukan','fin.out':'Pengeluaran','fin.balance':'Saldo','fin.byCat':'Per Kategori','fin.plans':'Rencana Anggaran','fin.planNew':'Rencana Anggaran Baru','fin.planCat':'Kategori','fin.planAmt':'Jumlah rencana (Rp)','fin.planMonth':'Bulan (kosongkan = tiap bulan)','fin.planReq':'Isi kategori & jumlah','fin.familyTitle':'Akumulasi Keuangan Keluarga',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
  'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
@@ -301,6 +303,8 @@ en:{
  'fam.for':'For profile','fam.actName':'Activity name','fam.day':'Day','fam.from':'Start','fam.to':'End','fam.actType':'Type','fam.notes':'Notes',
  'fam.medName':'Medicine name','fam.dosage':'Dosage / instructions','fam.schedTimes':'Times (e.g. 08:00,20:00)','fam.repeat':'Repeat','fam.stock':'Stock',
  'fam.remTitle':'Reminder title','fam.time':'Time','fam.rulesTitle':'Rules for this profile','fam.sos':'SOS button',
+ 'nav.wallet':'Wallet','w.title':'Allowance Wallet','w.sub':'Your money balance & history','w.in':'In','w.out':'Out','w.balance':'Balance','w.history':'History','w.empty':'No transactions yet',
+ 'fin.account':'Account (general)','fin.for':'For','fin.plan':'Plan','fin.in':'Income','fin.out':'Expense','fin.balance':'Balance','fin.byCat':'By Category','fin.plans':'Budget Plans','fin.planNew':'New Budget Plan','fin.planCat':'Category','fin.planAmt':'Planned amount (Rp)','fin.planMonth':'Month (empty = monthly)','fin.planReq':'Fill category & amount','fin.familyTitle':'Family Finance Rollup',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
  'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
@@ -710,8 +714,61 @@ function renderAdFin(){
     const bb=$('billsBox');if(!bb)return;
     bb.innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences||1}x • ${t('a.last')} ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill amber">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+t('a.makeRem')+'</div>':''}</div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noPattern')+'</div>';
   });
+  loadFinSummary();
 }
-let FIN_FILTER='';
+function loadFinSummary(){
+  const pid=FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null;
+  const scopeAll=!FIN_PROF;
+  const url='/api/finance/summary?user_id='+session.user_id+(scopeAll?'':'&profile_id='+(pid||'null'));
+  // profile_id=null tidak didukung backend → untuk "akun umum" pakai profile_id=0 sentinel? handle: backend pid parse 0 → filter profile_id=0 (tidak ada) → kosong. Jadi untuk __null kirim tanpa profile_id? itu berarti semua.
+  api(url).then(s=>{
+    const box=$('finSummary');if(!box||!s)return;
+    const pct=Math.min(100,(s.expense/(s.income||1))*100);
+    const planHtml=(s.plans||[]).map(pl=>{
+      const pc=Math.min(100,pl.actual/pl.planned*100);
+      const over=pl.actual>pl.planned;
+      return `<div class="row-card" style="margin-top:8px"><div class="ic">🎯</div>
+        <div class="tx"><b>${esc(pl.category)} <span style="font-weight:500;color:var(--mut);font-size:11px">${pl.profile_id?esc(profName(pl.profile_id)):t('fin.account')}</span></b>
+        <div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${over?'var(--bad)':'var(--ok)'}"></i></div>
+        <span style="font-size:11px;color:var(--mut)">${fmt(pl.actual)} / ${fmt(pl.planned)}${over?' ⚠️':''}</span></div>
+        <button class="btn ghost sm" style="color:var(--bad)" onclick="delPlan(${pl.id})">✕</button></div>`;
+    }).join('');
+    box.innerHTML=`<div class="grid c3" style="margin-bottom:14px">
+      <div class="mini"><b style="color:var(--ok)">${fmt(s.income)}</b><span>${t('fin.in')}</span></div>
+      <div class="mini"><b style="color:var(--bad)">${fmt(s.expense)}</b><span>${t('fin.out')}</span></div>
+      <div class="mini"><b style="color:${s.balance>=0?'var(--ok)':'var(--bad)'}">${fmt(s.balance)}</b><span>${t('fin.balance')}</span></div></div>
+      ${(s.by_category||[]).length?`<div class="sec" style="margin-top:0">${t('fin.byCat')}</div>`+s.by_category.slice(0,8).map(c=>
+        `<div class="row-card" style="padding:10px 14px"><div class="tx"><b style="font-size:13px">${esc(c.category)}</b><span>${c.type} • ${c.count}x</span></div><b>${fmt(c.amount)}</b></div>`).join(''):''}
+      ${planHtml?`<div class="sec">${t('fin.plans')}</div>`+planHtml:''}`;
+  });
+}
+function openPlanModal(){
+  openModal(`<h2>${t('fin.planNew')}</h2>
+    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${(DB._profiles||[]).filter(p=>p.user_id===session.user_id).map(p=>`<option value="${p.id}">${esc(p.profile_name||('#'+p.id))}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('fin.planCat')} *</label><input id="plCat" list="plCatDl" placeholder="Makanan, Transport, Tabungan…"><datalist id="plCatDl">${[...new Set(DB.transactions.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="grid c2">
+      <div class="field"><label>${t('fin.planAmt')} *</label><input id="plAmt" type="number" placeholder="500000"></div>
+      <div class="field"><label>${t('fin.planMonth')}</label><input id="plMonth" type="month"></div>
+    </div>
+    <div class="field"><label>${t('fam.notes')}</label><input id="plNotes"></div>
+    <div class="actions"><button class="btn" onclick="savePlan()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+async function savePlan(){
+  const cat=$('plCat').value.trim(),amt=Number($('plAmt').value);
+  if(!cat||!amt){toast(t('fin.planReq'),true);return}
+  const mo=$('plMonth').value;
+  const data={user_id:session.user_id,profile_id:$('plProfile').value?Number($('plProfile').value):null,
+    category:cat,planned_amount:amt,period_month:mo?mo+'-01':null,is_active:true,notes:$('plNotes').value||null};
+  const r=await post('/api/crud/finance_plans',data);
+  if(r&&(r.ok||r.ok===undefined)){DB.finance_plans=(await api('/api/crud/finance_plans'))||[];closeModal();loadFinSummary();toast(t('np.done'));}
+  else toast(t('saveFail'),true);
+}
+async function delPlan(id){
+  if(!confirm(t('pm.delConfirm')))return;
+  const r=await api('/api/crud/finance_plans/'+id,{method:'DELETE'});
+  if(r&&(r.ok||r.ok===undefined)){DB.finance_plans=(await api('/api/crud/finance_plans')||[]);loadFinSummary();toast(t('m.deleted'));}
+  else toast(t('delFail'),true);
+}
 function renderAdFamily(){
   const fams=(DB._profiles||[]).filter(p=>p.user_id===session.user_id);
   const emo=g=>g==='child'?'🧒':g==='senior'?'👵':'💼';
@@ -725,7 +782,19 @@ function renderAdFamily(){
         </div></div>`).join('')||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>'}
       <p class="sub" style="margin-top:10px">${t('fam.hint')}</p></div>
     <div id="famBox"><div class="empty"><span class="eic">⏳</span>${t('a.loading')}</div></div>
-    <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>`;
+    <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>
+    <div class="card" style="margin-top:20px"><h3>💰 ${t('fin.familyTitle')}</h3><div id="finBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>`;
+  api('/api/finance/family?user_id='+session.user_id).then(f=>{
+    const fb=$('finBox');if(!fb||!f)return;
+    const acc=f.account||{};
+    fb.innerHTML=`<div class="grid c3" style="margin-bottom:12px">
+      <div class="mini"><b style="color:var(--ok)">${fmt(acc.income)}</b><span>${t('fin.in')}</span></div>
+      <div class="mini"><b style="color:var(--bad)">${fmt(acc.expense)}</b><span>${t('fin.out')}</span></div>
+      <div class="mini"><b>${fmt(acc.balance)}</b><span>${t('fin.balance')}</span></div></div>
+      ${(f.profiles||[]).map(p=>`<div class="row-card"><div class="ic">${p.age_group==='child'?'🧒':p.age_group==='senior'?'👵':'💼'}</div>
+        <div class="tx"><b>${esc(p.name)}</b><span>${p.count} tx</span></div>
+        <div style="text-align:right;font-size:12px"><div style="color:var(--ok)">+${fmt(p.income)}</div><div style="color:var(--bad)">−${fmt(p.expense)}</div><b>${fmt(p.balance)}</b></div></div>`).join('')}`;
+  });
   const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
   let html='';
   childProfiles.forEach(p=>{

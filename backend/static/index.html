@@ -300,23 +300,24 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
     <div class="orb orb1"></div><div class="orb orb2"></div>
     <div>
       <h1>KITA Admin</h1>
-      <p>Platform manajemen keluarga pintar — pantau keuangan, kesehatan anak, lokasi, dan perangkat dalam satu dasbor.</p>
+      <p data-i18n="login.title">Platform manajemen keluarga pintar — pantau keuangan, kesehatan anak, lokasi, dan perangkat dalam satu dasbor.</p>
       <div class="feats">
-        <div class="feat"><span class="ic"><svg><use href="#i-users"/></svg></span>Manajemen pengguna &amp; perangkat</div>
-        <div class="feat"><span class="ic"><svg><use href="#i-coins"/></svg></span>Pelacakan keuangan real-time</div>
-        <div class="feat"><span class="ic"><svg><use href="#i-shield"/></svg></span>Lokasi &amp; zona aman anak</div>
+        <div class="feat"><span class="ic"><svg><use href="#i-users"/></svg></span><span data-i18n="login.f1">Manajemen pengguna &amp; perangkat</span></div>
+        <div class="feat"><span class="ic"><svg><use href="#i-coins"/></svg></span><span data-i18n="login.f2">Pelacakan keuangan real-time</span></div>
+        <div class="feat"><span class="ic"><svg><use href="#i-shield"/></svg></span><span data-i18n="login.f3">Lokasi &amp; zona aman anak</span></div>
       </div>
     </div>
   </div>
   <div class="login-panel">
     <div class="login-card">
       <div class="login-logo"><svg style="width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><use href="#i-grid"/></svg></div>
-      <h2>Selamat datang</h2>
-      <p class="sub">Masuk untuk mengelola semua data aplikasi</p>
+      <h2 data-i18n="login.welcome">Selamat datang</h2>
+      <p class="sub" data-i18n="login.sub">Masuk untuk mengelola semua data aplikasi</p>
       <div class="field"><label>Email / Username</label><input id="email" placeholder="admin" value="admin"></div>
       <div class="field"><label>Password</label><input id="pass" type="password" placeholder="••••••••" value="admin123"></div>
-      <button class="btn-login" onclick="doLogin()">Masuk</button>
-      <div class="demo-note">Demo credentials — <b>admin</b> / <b>admin123</b></div>
+      <button class="btn-login" onclick="doLogin()" data-i18n="login.btn">Masuk</button>
+      <div class="demo-note" data-i18n-html="login.demo">Demo credentials — <b>admin</b> / <b>admin123</b></div>
+      <button class="btn btn-ghost" style="width:100%;margin-top:14px" onclick="toggleLang()">🌐 <span id="langBtnLogin">EN</span></button>
       <div id="loginErr" class="alert alert-err" style="display:none;margin-top:16px"></div>
     </div>
   </div>
@@ -377,6 +378,7 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
       <button class="hamburger" onclick="toggleSidebar()" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
       <div class="crumb"><span id="crumbTitle">Dashboard</span><small id="crumbSub">Overview</small></div>
       <div class="top-right">
+        <button class="icon-btn" onclick="toggleLang()" id="langBtn" title="Language" style="font-size:11px;font-weight:700;width:auto;padding:0 10px">EN</button>
         <button class="icon-btn" onclick="toggleNotify()" id="bellBtn" title="Notifications"><svg><use href="#i-bell"/></svg><span class="notif-dot" id="bellDot" style="display:none"></span></button>
         <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="Toggle theme"><svg id="themeIcon"><use href="#i-moon"/></svg></button>
         <button class="avatar" onclick="logout()" title="Logout">AD</button>
@@ -391,7 +393,7 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
         </div>
         <div id="stats" class="stats"></div>
         <div class="chart-grid">
-          <div class="card"><h3><svg><use href="#i-chart"/></svg>Transaksi per Tanggal<svg style="margin-left:auto" viewBox="0 0 24 24"><use href="#i-coins"/></svg></h3><canvas id="histChart" height="150"></canvas></div>
+          <div class="card"><h3><svg><use href="#i-chart"/></svg><span data-i18n="chart.title">Transaksi per Tanggal</span><svg style="margin-left:auto" viewBox="0 0 24 24"><use href="#i-coins"/></svg></h3><canvas id="histChart" height="150"></canvas></div>
         </div>
       </div>
 
@@ -494,8 +496,8 @@ footer{text-align:center;font-size:11.5px;color:var(--faint);padding:22px}
     </div>
     <div id="modalBody"></div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal()">Batal</button>
-      <button id="modalSaveBtn" class="btn btn-primary" onclick="saveModal()"><svg><use href="#i-check"/></svg>Simpan</button>
+      <button class="btn btn-ghost" onclick="closeModal()" data-i18n="cancel">Batal</button>
+      <button id="modalSaveBtn" class="btn btn-primary" onclick="saveModal()"><svg><use href="#i-check"/></svg><span data-i18n="save">Simpan</span></button>
     </div>
   </div>
 </div>
@@ -506,27 +508,141 @@ let token = null;
 let pageState = {};
 let modalTable = null;
 let modalId = null;
+let modalTypes = {};
 const PAGE = 25;
 
+/* ================= I18N (ID / EN) ================= */
+const I18N = {
+id:{
+ 'sec.overview':'Ringkasan','sec.master':'Data Master','sec.finance':'Keuangan','sec.child':'Anak','sec.health':'Kesehatan','sec.tracking':'Pelacakan','sec.system':'Sistem',
+ 'pg.dashboard.t':'Dasbor','pg.dashboard.s':'Ringkasan aktivitas keluarga dalam satu pandangan',
+ 'pg.users.t':'Pengguna','pg.users.s':'Kelola akun pengguna aplikasi','pg.users.add':'Tambah Pengguna',
+ 'pg.user_profiles.t':'Profil','pg.user_profiles.s':'Profil anggota keluarga','pg.user_profiles.add':'Tambah Profil',
+ 'pg.user_devices.t':'Perangkat','pg.user_devices.s':'Perangkat terdaftar pengguna','pg.user_devices.add':'Tambah Perangkat',
+ 'pg.billing_history.t':'Riwayat Tagihan','pg.billing_history.s':'Riwayat pembayaran & langganan','pg.billing_history.add':'Tambah Tagihan',
+ 'pg.login_history.t':'Riwayat Login','pg.login_history.s':'Jejak aktivitas login pengguna',
+ 'pg.transactions.t':'Transaksi','pg.transactions.s':'Semua transaksi keuangan keluarga','pg.transactions.add':'Tambah Transaksi',
+ 'pg.reports.t':'Laporan','pg.reports.s':'Analitik keuangan, kesehatan & pertumbuhan',
+ 'pg.child_schedules.t':'Jadwal Anak','pg.child_schedules.s':'Jadwal & rutinitas anak','pg.child_schedules.add':'Tambah Jadwal',
+ 'pg.todo_tasks.t':'Tugas','pg.todo_tasks.s':'Tugas & target harian anak','pg.todo_tasks.add':'Tambah Tugas',
+ 'pg.medications.t':'Obat','pg.medications.s':'Inventaris obat & vitamin','pg.medications.add':'Tambah Obat',
+ 'pg.medication_logs.t':'Log Obat','pg.medication_logs.s':'Log konsumsi obat harian','pg.medication_logs.add':'Tambah Log',
+ 'pg.reminders.t':'Pengingat','pg.reminders.s':'Pengingat obat, jadwal & tugas','pg.reminders.add':'Tambah Pengingat',
+ 'pg.user_locations.t':'Lokasi','pg.user_locations.s':'Lokasi real-time pengguna',
+ 'pg.safe_zones.t':'Zona Aman','pg.safe_zones.s':'Area aman untuk anak','pg.safe_zones.add':'Tambah Zona',
+ 'pg.sync_status.t':'Status Sinkron','pg.sync_status.s':'Status sinkronisasi perangkat',
+ 'pg.app_telemetry.t':'Telemetri','pg.app_telemetry.s':'Metrik penggunaan aplikasi',
+ 'pg.config.t':'Konfigurasi','pg.config.s':'Konfigurasi aplikasi','pg.config.add':'Tambah Konfigurasi',
+ 'pg.notify_issue.t':'Notifikasi','pg.notify_issue.s':'Notifikasi & isu sistem','pg.notify_issue.add':'Tambah Notifikasi',
+ 'pg.apps_versions.t':'Versi Aplikasi','pg.apps_versions.s':'Riwayat versi aplikasi mobile','pg.apps_versions.add':'Tambah Versi',
+ 'pg.backend_versions.t':'Versi Backend','pg.backend_versions.s':'Riwayat rilis backend','pg.backend_versions.add':'Tambah Versi',
+ 'edit':'Edit','add':'Tambah','save':'Simpan','cancel':'Batal','del':'Hapus','actions':'Aksi',
+ 'empty':'Belum ada data','saved':'Data berhasil disimpan','deleted':'Data berhasil dihapus',
+ 'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?',
+ 'notif':'Notifikasi & Alerts','noNotif':'Tidak ada notifikasi','notifDef':'Notifikasi',
+ 'loginFail':'Login gagal','serverDown':'Server tidak tersedia. Jalankan backend.',
+ 'theme':'Ganti tema','menu':'Menu','logout':'Keluar','bell':'Notifikasi','lang':'Bahasa',
+ 'active':'Aktif','inactive':'Nonaktif','trueActive':'True / Aktif','falseInactive':'False / Nonaktif',
+ 'login.title':'Platform manajemen keluarga pintar — pantau keuangan, kesehatan anak, lokasi, dan perangkat dalam satu dasbor.',
+ 'login.f1':'Manajemen pengguna & perangkat','login.f2':'Pelacakan keuangan real-time','login.f3':'Lokasi & zona aman anak',
+ 'login.welcome':'Selamat datang','login.sub':'Masuk untuk mengelola semua data aplikasi','login.btn':'Masuk',
+ 'login.demo':'Kredensial demo — <b>admin</b> / <b>admin123</b>',
+ 'chart.title':'Transaksi per Tanggal',
+ 'rep.finance':'Keuangan','rep.med':'Kepatuhan Obat','rep.child':'Aktivitas Anak','rep.mrr':'MRR','rep.health':'Kesehatan Sistem','rep.feat':'Popularitas Fitur',
+ 'st.users.t':'Pengguna','st.users.s':'vs bulan lalu','st.users.c':'+12%',
+ 'st.transactions.t':'Transaksi','st.transactions.s':'vs bulan lalu','st.transactions.c':'+8%',
+ 'st.medications.t':'Obat','st.medications.s':'perlu restock','st.medications.c':'3 menipis',
+ 'st.child_schedules.t':'Jadwal','st.child_schedules.s':'tingkat penyelesaian','st.child_schedules.c':'94%'
+},
+en:{
+ 'sec.overview':'Overview','sec.master':'Master Data','sec.finance':'Finance','sec.child':'Child','sec.health':'Health','sec.tracking':'Tracking','sec.system':'System',
+ 'pg.dashboard.t':'Dashboard','pg.dashboard.s':'Family activity at a glance',
+ 'pg.users.t':'Users','pg.users.s':'Manage application user accounts','pg.users.add':'Add User',
+ 'pg.user_profiles.t':'Profiles','pg.user_profiles.s':'Family member profiles','pg.user_profiles.add':'Add Profile',
+ 'pg.user_devices.t':'Devices','pg.user_devices.s':'Registered user devices','pg.user_devices.add':'Add Device',
+ 'pg.billing_history.t':'Billing History','pg.billing_history.s':'Payment & subscription history','pg.billing_history.add':'Add Billing',
+ 'pg.login_history.t':'Login History','pg.login_history.s':'User login activity trail',
+ 'pg.transactions.t':'Transactions','pg.transactions.s':'All family financial transactions','pg.transactions.add':'Add Transaction',
+ 'pg.reports.t':'Reports','pg.reports.s':'Finance, health & growth analytics',
+ 'pg.child_schedules.t':'Child Schedules','pg.child_schedules.s':'Children routines & schedules','pg.child_schedules.add':'Add Schedule',
+ 'pg.todo_tasks.t':'Todo Tasks','pg.todo_tasks.s':'Daily tasks & goals for kids','pg.todo_tasks.add':'Add Task',
+ 'pg.medications.t':'Medications','pg.medications.s':'Medicine & vitamin inventory','pg.medications.add':'Add Medication',
+ 'pg.medication_logs.t':'Medication Logs','pg.medication_logs.s':'Daily medication intake log','pg.medication_logs.add':'Add Log',
+ 'pg.reminders.t':'Reminders','pg.reminders.s':'Medicine, schedule & task reminders','pg.reminders.add':'Add Reminder',
+ 'pg.user_locations.t':'Locations','pg.user_locations.s':'Real-time user locations',
+ 'pg.safe_zones.t':'Safe Zones','pg.safe_zones.s':'Safe areas for children','pg.safe_zones.add':'Add Zone',
+ 'pg.sync_status.t':'Sync Status','pg.sync_status.s':'Device synchronization status',
+ 'pg.app_telemetry.t':'Telemetry','pg.app_telemetry.s':'Application usage metrics',
+ 'pg.config.t':'App Config','pg.config.s':'Application configuration','pg.config.add':'Add Config',
+ 'pg.notify_issue.t':'Notifications','pg.notify_issue.s':'Notifications & system issues','pg.notify_issue.add':'Add Notification',
+ 'pg.apps_versions.t':'App Versions','pg.apps_versions.s':'Mobile app release history','pg.apps_versions.add':'Add Version',
+ 'pg.backend_versions.t':'Backend Versions','pg.backend_versions.s':'Backend release history','pg.backend_versions.add':'Add Version',
+ 'edit':'Edit','add':'Add','save':'Save','cancel':'Cancel','del':'Delete','actions':'Actions',
+ 'empty':'No data yet','saved':'Data saved successfully','deleted':'Data deleted successfully',
+ 'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?',
+ 'notif':'Notifications & Alerts','noNotif':'No notifications','notifDef':'Notification',
+ 'loginFail':'Login failed','serverDown':'Server unavailable. Start the backend.',
+ 'theme':'Toggle theme','menu':'Menu','logout':'Logout','bell':'Notifications','lang':'Language',
+ 'active':'Active','inactive':'Inactive','trueActive':'True / Active','falseInactive':'False / Inactive',
+ 'login.title':'Smart family management platform — monitor finances, child health, location and devices in one dashboard.',
+ 'login.f1':'User & device management','login.f2':'Real-time financial tracking','login.f3':'Child location & safe zones',
+ 'login.welcome':'Welcome back','login.sub':'Sign in to manage all app data','login.btn':'Sign in',
+ 'login.demo':'Demo credentials — <b>admin</b> / <b>admin123</b>',
+ 'chart.title':'Transactions by Date',
+ 'rep.finance':'Finance','rep.med':'Medication Compliance','rep.child':'Child Activity','rep.mrr':'MRR','rep.health':'System Health','rep.feat':'Feature Popularity',
+ 'st.users.t':'Users','st.users.s':'vs last month','st.users.c':'+12%',
+ 'st.transactions.t':'Transactions','st.transactions.s':'vs last month','st.transactions.c':'+8%',
+ 'st.medications.t':'Medications','st.medications.s':'need restock','st.medications.c':'3 low',
+ 'st.child_schedules.t':'Schedules','st.child_schedules.s':'completion rate','st.child_schedules.c':'94%'
+}};
+let LANG = localStorage.getItem('kita_lang') || ((navigator.language||'').toLowerCase().startsWith('id') ? 'id' : 'en');
+function t(k){ const d=I18N[LANG]||I18N.id; return (d&&d[k]!==undefined)?d[k]:(I18N.id[k]!==undefined?I18N.id[k]:k); }
+function has(k){ const d=I18N[LANG]||{}; return d[k]!==undefined || I18N.id[k]!==undefined; }
+function applyI18n(){
+  document.documentElement.lang = LANG;
+  const secs=['sec.overview','sec.master','sec.finance','sec.child','sec.health','sec.tracking','sec.system'];
+  document.querySelectorAll('#sideNav .nav-section').forEach((e,i)=>{ if(secs[i]) e.textContent=t(secs[i]); });
+  document.querySelectorAll('#sideNav .nav-item').forEach(n=>{
+    const k='pg.'+n.dataset.page+'.t';
+    if(has(k)){ const svg=n.querySelector('svg'); n.textContent=''; if(svg)n.appendChild(svg); n.appendChild(document.createTextNode(' '+t(k))); }
+  });
+  document.querySelectorAll('.page').forEach(pg=>{
+    const key='pg.'+pg.id;
+    const h=pg.querySelector('.page-header h1');
+    if(h&&has(key+'.t')){ const pic=h.querySelector('.picon'); h.textContent=''; if(pic)h.appendChild(pic); h.appendChild(document.createTextNode(' '+t(key+'.t'))); }
+    const sub=pg.querySelector('.page-header p'); if(sub&&has(key+'.s')) sub.textContent=t(key+'.s');
+    const btn=pg.querySelector('.page-actions .btn-primary');
+    if(btn&&has(key+'.add')){ const svg=btn.querySelector('svg'); btn.textContent=''; if(svg)btn.appendChild(svg); btn.appendChild(document.createTextNode(' '+t(key+'.add'))); }
+  });
+  document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(e=>{ e.innerHTML=t(e.dataset.i18nHtml); });
+  const bt=document.getElementById('bellBtn'); if(bt)bt.title=t('bell');
+  const tt=document.getElementById('themeBtn'); if(tt)tt.title=t('theme');
+  const at=document.querySelector('.avatar'); if(at)at.title=t('logout');
+  const lb=document.getElementById('langBtn'); if(lb)lb.textContent=(LANG==='id'?'EN':'ID');
+  const ll=document.getElementById('langBtnLogin'); if(ll)ll.textContent=(LANG==='id'?'English':'Indonesia');
+}
+function toggleLang(){ LANG=(LANG==='id'?'en':'id'); localStorage.setItem('kita_lang',LANG); applyI18n(); if(document.getElementById('app')&&!document.getElementById('app').classList.contains('hidden')) loadAll(); }
+
 const PAGE_META = {
-  dashboard:{t:'Dashboard',s:'Overview',i:'i-grid'},
-  users:{t:'Users',s:'Master Data',i:'i-users'},user_profiles:{t:'User Profiles',s:'Master Data',i:'i-user'},
-  user_devices:{t:'User Devices',s:'Master Data',i:'i-device'},billing_history:{t:'Billing History',s:'Master Data',i:'i-card'},
-  login_history:{t:'Login History',s:'Master Data',i:'i-lock'},
-  transactions:{t:'Transactions',s:'Finance',i:'i-coins'},reports:{t:'Reports',s:'Finance',i:'i-chart'},
-  child_schedules:{t:'Child Schedules',s:'Child',i:'i-baby'},todo_tasks:{t:'Todo Tasks',s:'Child',i:'i-check'},
-  medications:{t:'Medications',s:'Health',i:'i-pill'},medication_logs:{t:'Medication Logs',s:'Health',i:'i-clipboard'},
-  reminders:{t:'Reminders',s:'Health',i:'i-clock'},
-  user_locations:{t:'User Locations',s:'Tracking',i:'i-pin'},safe_zones:{t:'Safe Zones',s:'Tracking',i:'i-shield'},
-  sync_status:{t:'Sync Status',s:'System',i:'i-refresh'},app_telemetry:{t:'App Telemetry',s:'System',i:'i-chart'},
-  config:{t:'App Config',s:'System',i:'i-gear'},notify_issue:{t:'Notifications',s:'System',i:'i-bell'},
-  apps_versions:{t:'App Versions',s:'System',i:'i-box'},backend_versions:{t:'Backend Versions',s:'System',i:'i-database'}
+  dashboard:{t:'pg.dashboard.t',s:'pg.dashboard.s',i:'i-grid'},
+  users:{t:'pg.users.t',s:'sec.master',i:'i-users'},user_profiles:{t:'pg.user_profiles.t',s:'sec.master',i:'i-user'},
+  user_devices:{t:'pg.user_devices.t',s:'sec.master',i:'i-device'},billing_history:{t:'pg.billing_history.t',s:'sec.master',i:'i-card'},
+  login_history:{t:'pg.login_history.t',s:'sec.master',i:'i-lock'},
+  transactions:{t:'pg.transactions.t',s:'sec.finance',i:'i-coins'},reports:{t:'pg.reports.t',s:'sec.finance',i:'i-chart'},
+  child_schedules:{t:'pg.child_schedules.t',s:'sec.child',i:'i-baby'},todo_tasks:{t:'pg.todo_tasks.t',s:'sec.child',i:'i-check'},
+  medications:{t:'pg.medications.t',s:'sec.health',i:'i-pill'},medication_logs:{t:'pg.medication_logs.t',s:'sec.health',i:'i-clipboard'},
+  reminders:{t:'pg.reminders.t',s:'sec.health',i:'i-clock'},
+  user_locations:{t:'pg.user_locations.t',s:'sec.tracking',i:'i-pin'},safe_zones:{t:'pg.safe_zones.t',s:'sec.tracking',i:'i-shield'},
+  sync_status:{t:'pg.sync_status.t',s:'sec.system',i:'i-refresh'},app_telemetry:{t:'pg.app_telemetry.t',s:'sec.system',i:'i-chart'},
+  config:{t:'pg.config.t',s:'sec.system',i:'i-gear'},notify_issue:{t:'pg.notify_issue.t',s:'sec.system',i:'i-bell'},
+  apps_versions:{t:'pg.apps_versions.t',s:'sec.system',i:'i-box'},backend_versions:{t:'pg.backend_versions.t',s:'sec.system',i:'i-database'}
 };
 const STAT_META = {
-  users:{t:'Users',i:'i-users',c:'+12%',s:'vs last month'},
-  transactions:{t:'Transactions',i:'i-coins',c:'+8%',s:'vs last month'},
-  medications:{t:'Medications',i:'i-pill',c:'3 low',s:'need restock'},
-  child_schedules:{t:'Schedules',i:'i-baby',c:'94%',s:'completion rate'}
+  users:{t:'st.users.t',i:'i-users',c:'st.users.c',s:'st.users.s'},
+  transactions:{t:'st.transactions.t',i:'i-coins',c:'st.transactions.c',s:'st.transactions.s'},
+  medications:{t:'st.medications.t',i:'i-pill',c:'st.medications.c',s:'st.medications.s'},
+  child_schedules:{t:'st.child_schedules.t',i:'i-baby',c:'st.child_schedules.c',s:'st.child_schedules.s'}
 };
 
 function icon(id, style){return '<svg'+(style?' style="'+style+'"':'')+'><use href="#'+id+'"/></svg>';}
@@ -555,35 +671,36 @@ async function doLogin() {
     const d = await r.json();
     if (d.ok) {
       token = d.token;
+      localStorage.setItem('kita_admin_auth', '1');
       document.getElementById('loginPage').classList.add('hidden');
       document.getElementById('app').classList.remove('hidden');
       loadAll();
     } else {
-      err.style.display = 'block'; err.textContent = d.error || 'Login gagal';
+      err.style.display = 'block'; err.textContent = d.error || t('loginFail');
     }
   } catch (e) {
-    err.style.display = 'block'; err.textContent = 'Server tidak tersedia. Jalankan backend.';
+    err.style.display = 'block'; err.textContent = t('serverDown');
   }
 }
-function logout() { token = null; document.getElementById('app').classList.add('hidden'); document.getElementById('loginPage').classList.remove('hidden'); }
+function logout() { token = null; localStorage.removeItem('kita_admin_auth'); document.getElementById('app').classList.add('hidden'); document.getElementById('loginPage').classList.remove('hidden'); }
 function toggleTheme() { document.body.classList.toggle('dark'); localStorage.setItem('theme',document.body.classList.contains('dark')?'dark':'light'); syncThemeIcon(); }
 
 function toggleNotify() {
   const p = document.getElementById('notifyPanel');
   if (p.style.display === 'block') { p.style.display = 'none'; return; }
   Promise.all([fetch('/api/notify_issue').then(r=>r.json()), fetch('/api/alerts').then(r=>r.json())]).then(([d, alerts]) => {
-    const items = (d || []).map(n => ({level:n.level||'info', title:n.title||'Notifikasi', message:n.message||''}));
+    const items = (d || []).map(n => ({level:n.level||'info', title:n.title||t('notifDef'), message:n.message||''}));
     const alertItems = (alerts || []).map(a => ({level:a.level, title:a.title, message:a.message}));
     const all = alertItems.concat(items);
     document.getElementById('bellDot').style.display = (all.length>0 || (d||[]).some(n=>!n.read)) ? 'block' : 'none';
     p.style.display = 'block';
-    p.innerHTML = '<h4>Notifikasi &amp; Alerts</h4>' + (all.length
+    p.innerHTML = '<h4>'+t('notif')+'</h4>' + (all.length
       ? all.map(n => {
           const lvl = (n.level||'info');
           const cls = lvl==='err'?'err':lvl==='warn'?'warn':'ok';
-          return '<div class="notif-item '+cls+'"><b>'+(n.title||'Notifikasi')+'</b><div>'+(n.message||'')+'</div></div>';
+          return '<div class="notif-item '+cls+'"><b>'+(n.title||t('notifDef'))+'</b><div>'+(n.message||'')+'</div></div>';
         }).join('')
-      : '<div class="notif-empty">'+icon('i-inbox','width:32px;height:32px;margin:0 auto 8px;display:block')+'<div>Tidak ada notifikasi</div></div>');
+      : '<div class="notif-empty">'+icon('i-inbox','width:32px;height:32px;margin:0 auto 8px;display:block')+'<div>'+t('noNotif')+'</div></div>');
   });
 }
 document.addEventListener('click', e => {
@@ -597,8 +714,8 @@ function show(p) {
   if (el) el.classList.add('active');
   document.querySelectorAll('#sideNav .nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === p));
   const meta = PAGE_META[p] || {t:p, s:''};
-  document.getElementById('crumbTitle').textContent = meta.t;
-  document.getElementById('crumbSub').textContent = meta.s;
+  document.getElementById('crumbTitle').textContent = t(meta.t);
+  document.getElementById('crumbSub').textContent = t(meta.s);
   toggleSidebar(false);
 }
 
@@ -616,6 +733,21 @@ function isBoolish(col, sample){
   if (typeof sample === 'boolean') return true;
   return /^(done|read|active|enabled|is_|has_|verified|completed|paid|sent|synced|taken|achieved)/i.test(col);
 }
+// Pilih jenis input form berdasarkan tipe kolom DB / nama kolom
+function fieldType(c, ctype, sampleVal, isObj, dvals){
+  if (isObj || /json/.test(ctype)) return 'long';
+  if (ctype === 'text' || /description|notes|message|content|body|address|config_value|features|raw_ocr_text/i.test(c)) return 'long';
+  if (ctype === 'boolean' || isBoolish(c, sampleVal)) return 'bool';
+  if (/int|numeric|decimal|real|double/.test(ctype)) return 'num';
+  if (ctype === 'date') return 'date';
+  if (/^time/.test(ctype)) return 'time';
+  if (/^timestamp/.test(ctype)) return 'dt';
+  if (dvals && dvals.length) return 'select';
+  if (/e-?mail/.test(c)) return 'email';
+  if (/url|link|website/.test(c)) return 'url';
+  return 'text';
+}
+function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 function pillClass(col, v){
   const s = String(v).toLowerCase();
   if (['true','1','yes','done','active','paid','completed','taken','synced','success','ok','read'].includes(s)) return 'pill-green';
@@ -626,7 +758,7 @@ function pillClass(col, v){
 }
 function cellHtml(col, v, sample){
   if (v === null || v === undefined || v === '') return '<span style="color:var(--faint)">—</span>';
-  if (typeof v === 'boolean') return '<span class="pill '+(v?'pill-green':'pill-red')+'">'+(v?'Active':'Inactive')+'</span>';
+  if (typeof v === 'boolean') return '<span class="pill '+(v?'pill-green':'pill-red')+'">'+(v?t('active'):t('inactive'))+'</span>';
   if (isBoolish(col, sample) && typeof v !== 'object') {
     const s = String(v);
     if (/^(true|false|0|1|yes|no|done|pending|active|inactive|paid|unpaid|completed|taken|missed|read|unread|success|failed|ok|error|warn|scheduled|processing|queued|trial|low|partial|cancelled|synced)$/i.test(s))
@@ -638,22 +770,27 @@ function cellHtml(col, v, sample){
   return str;
 }
 
+const CRUD_TABLES = new Set(['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions']);
+
 function tableHtml(rows, prefix) {
   const cols = colsOf(rows);
-  if (!rows || !rows.length) return '<div class="table-card"><div class="empty">'+icon('i-inbox','width:36px;height:36px')+'<div>Belum ada data</div></div></div>';
+  const canEdit = CRUD_TABLES.has(prefix);
+  if (!rows || !rows.length) return '<div class="table-card"><div class="empty">'+icon('i-inbox','width:36px;height:36px')+'<div>'+t('empty')+'</div></div></div>';
   const p = pageState[prefix] || 1;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const start = (p - 1) * PAGE;
   const list = rows.slice(start, start + PAGE);
   let h = '<div class="table-card"><div class="table-scroll"><table><thead><tr><th style="width:44px">#</th>';
   cols.forEach(c => h += '<th>'+c.replace(/_/g,' ')+'</th>');
-  h += '<th style="width:150px;text-align:right">Actions</th></tr></thead><tbody>';
+  h += '<th style="width:150px;text-align:right">'+t('actions')+'</th></tr></thead><tbody>';
   list.forEach((r, i) => {
     h += '<tr><td class="td-id">'+(start+i+1)+'</td>';
     cols.forEach(c => { h += '<td>'+cellHtml(c, r[c], rows[0][c])+'</td>'; });
     h += '<td class="actions-cell" style="text-align:right">'+
-      '<button class="btn btn-sm btn-outline" onclick="openModal(\''+prefix+'\','+JSON.stringify(r)+')">'+icon('i-edit')+'Edit</button>'+
-      '<button class="btn btn-sm btn-danger" onclick="delRow(\''+prefix+'\','+JSON.stringify(r.id)+')">'+icon('i-trash')+'Hapus</button>'+
+      (canEdit ?
+        '<button class="btn btn-sm btn-outline" onclick="openModal(\''+prefix+'\','+r.id+')">'+icon('i-edit')+'Edit</button>'+
+        '<button class="btn btn-sm btn-danger" onclick="delRow(\''+prefix+'\','+JSON.stringify(r.id)+')">'+icon('i-trash')+'Hapus</button>'
+      : '')+
       '</td></tr>';
   });
   h += '</tbody></table></div>';
@@ -691,8 +828,8 @@ async function loadAll() {
   stats.innerHTML = Object.keys(STAT_META).map(k => {
     const m = STAT_META[k];
     const n = (window['_' + k] || []).length;
-    return '<div class="stat"><div class="top"><div class="ic">'+icon(m.i)+'</div><span class="tag">'+m.c+'</span></div>'+
-      '<h3>'+m.t+'</h3><div class="val">'+n+'</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">'+m.s+'</div></div>';
+    return '<div class="stat"><div class="top"><div class="ic">'+icon(m.i)+'</div><span class="tag">'+t(m.c)+'</span></div>'+
+      '<h3>'+t(m.t)+'</h3><div class="val">'+n+'</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">'+t(m.s)+'</div></div>';
   }).join('');
 
   // chart
@@ -716,12 +853,12 @@ async function loadAll() {
   const [fin, medrep, child, mrr, syshealth, featpop] = await Promise.all([api('/api/report/finance'), api('/api/report/medication'), api('/api/report/child'), api('/api/report/mrr'), api('/api/report/system_health'), api('/api/report/feature_popularity')]);
   const ra = document.getElementById('reportArea');
   ra.innerHTML =
-    '<div class="card"><h3>'+icon('i-coins')+'Finance</h3>'+(fin?tableHtml(fin,'fin'):'<div class="empty">No data</div>')+'</div>'+
-    '<div class="card"><h3>'+icon('i-pill')+'Medication Compliance</h3>'+(medrep?tableHtml(medrep,'medrep'):'<div class="empty">No data</div>')+'</div>'+
-    '<div class="card"><h3>'+icon('i-baby')+'Child Activity</h3>'+(child?tableHtml(child,'child'):'<div class="empty">No data</div>')+'</div>'+
-    '<div class="card"><h3>'+icon('i-card')+'MRR</h3>'+(mrr?tableHtml(mrr,'mrr'):'<div class="empty">No data</div>')+'</div>'+
-    '<div class="card"><h3>'+icon('i-refresh')+'System Health</h3>'+(syshealth?tableHtml(syshealth,'syshealth'):'<div class="empty">No data</div>')+'</div>'+
-    '<div class="card"><h3>'+icon('i-chart')+'Feature Popularity</h3>'+(featpop?tableHtml(featpop,'featpop'):'<div class="empty">No data</div>')+'</div>';
+    '<div class="card"><h3>'+icon('i-coins')+t('rep.finance')+'</h3>'+(fin?tableHtml(fin,'fin'):'<div class="empty">'+t('empty')+'</div>')+'</div>'+
+    '<div class="card"><h3>'+icon('i-pill')+t('rep.med')+'</h3>'+(medrep?tableHtml(medrep,'medrep'):'<div class="empty">'+t('empty')+'</div>')+'</div>'+
+    '<div class="card"><h3>'+icon('i-baby')+t('rep.child')+'</h3>'+(child?tableHtml(child,'child'):'<div class="empty">'+t('empty')+'</div>')+'</div>'+
+    '<div class="card"><h3>'+icon('i-card')+t('rep.mrr')+'</h3>'+(mrr?tableHtml(mrr,'mrr'):'<div class="empty">'+t('empty')+'</div>')+'</div>'+
+    '<div class="card"><h3>'+icon('i-refresh')+t('rep.health')+'</h3>'+(syshealth?tableHtml(syshealth,'syshealth'):'<div class="empty">'+t('empty')+'</div>')+'</div>'+
+    '<div class="card"><h3>'+icon('i-chart')+t('rep.feat')+'</h3>'+(featpop?tableHtml(featpop,'featpop'):'<div class="empty">'+t('empty')+'</div>')+'</div>';
 
   // notify badge (notifikasi + alerts engine)
   const [notifs, alerts] = await Promise.all([api('/api/notify_issue'), api('/api/alerts')]);
@@ -730,39 +867,71 @@ async function loadAll() {
 }
 
 async function delRow(table, id) {
-  if (!confirm('Hapus data ini?')) return;
+  if (!confirm(t('delConfirm'))) return;
   const res = await api('/api/crud/' + table + '/' + id, { method: 'DELETE' });
-  if (res && res.ok !== false) toast('Data berhasil dihapus'); else toast('Gagal menghapus data', true);
+  if (res && res.ok !== false) toast(t('deleted')); else toast(t('delFail'), true);
   await loadTable(table);
   renderTable(table);
 }
 
-function openModal(table, row) {
-  modalTable = table; modalId = row ? row.id : null;
-  const meta = PAGE_META[table] || {t:table, i:'i-edit'};
-  document.getElementById('modalTitle').innerHTML = '<span class="picon">'+icon(meta.i)+'</span>'+(row ? 'Edit '+meta.t : 'Tambah '+meta.t);
-  const rows = window['_' + table] || [];
-  const cols = colsOf(rows.length ? rows : [{}]);
-  const sample = rows[0] || {};
-  let body = '<form id="modalForm"><div class="form-grid">';
-  if (!cols.length) {
-    cols.push('value');
+async function openModal(table, rowOrId) {
+  modalTable = table; modalTypes = {};
+  // Baris dikirim sebagai id -> ambil data terbaru dari server
+  let row = (rowOrId && typeof rowOrId === 'object') ? rowOrId : null;
+  if (rowOrId !== null && rowOrId !== undefined && typeof rowOrId !== 'object') {
+    row = await api('/api/crud/' + table + '/' + rowOrId);
+    if (!row) { toast(t('serverDown'), true); return; }
   }
+  modalId = row ? row.id : null;
+  const meta = PAGE_META[table] || {t:table, i:'i-edit'};
+  document.getElementById('modalTitle').innerHTML = '<span class="picon">'+icon(meta.i)+'</span>'+(row ? t('edit')+' '+t(meta.t) : t('add')+' '+t(meta.t));
+  const rows = window['_' + table] || [];
+  const sample = rows[0] || {};
+  // Metadata kolom (nama + tipe data) dari server — tetap akurat walau tabel kosong
+  let colsMeta = null;
+  try { const r = await api('/api/crud/' + table + '/columns'); if (r && r.columns) colsMeta = r.columns; } catch(e) {}
+  let cols = colsMeta ? colsMeta.map(c => c.name) : colsOf(rows.length ? rows : [{}]);
+  if (!cols.length) cols = ['value'];
+  // Nilai unik per kolom teks -> kandidat dropdown
+  const distinct = {};
   cols.forEach(c => {
+    const ct = colsMeta ? ((colsMeta.find(x => x.name === c) || {}).type || '') : '';
+    if (!/char|text/.test(ct)) return;
+    const vals = [...new Set(rows.map(r => r[c]).filter(v => v !== null && v !== undefined && String(v).trim() !== '' && String(v).length <= 40))].map(String);
+    if (vals.length > 0 && vals.length <= 15) distinct[c] = vals;
+  });
+  let body = '<form id="modalForm"><div class="form-grid">';
+  cols.forEach(c => {
+    const ctype = colsMeta ? ((colsMeta.find(x => x.name === c) || {}).type || '') : '';
+    modalTypes[c] = ctype;
     let val = row ? row[c] : '';
+    const isObj = val !== null && typeof val === 'object';
+    if (isObj) val = JSON.stringify(val);
     if (val === null || val === undefined) val = '';
-    const boolish = isBoolish(c, sample[c]);
-    body += '<div class="form-group"><label>'+c.replace(/_/g,' ')+'</label>';
-    if (boolish) {
+    const ft = fieldType(c, ctype, sample[c], isObj, distinct[c]);
+    const lbl = '<div class="form-group"><label>'+c.replace(/_/g,' ')+'</label>';
+    if (ft === 'bool') {
       const cur = String(val).toLowerCase();
-      body += '<select name="'+c+'"><option value="true"'+(cur==='true'||cur==='1'||cur==='yes'?' selected':'')+'>True / Active</option><option value="false"'+(cur==='false'||cur==='0'||cur==='no'||cur===''?' selected':'')+'>False / Inactive</option></select>';
+      body += lbl+'<select name="'+c+'"><option value="true"'+(cur==='true'||cur==='1'||cur==='yes'?' selected':'')+'>'+t('trueActive')+'</option><option value="false"'+(cur==='false'||cur==='0'||cur==='no'||cur===''?' selected':'')+'>'+t('falseInactive')+'</option></select></div>';
+    } else if (ft === 'select') {
+      // datalist: saran nilai existing tapi tetap bisa ketik nilai baru
+      const opts = distinct[c].slice();
+      if (val !== '' && !opts.includes(String(val))) opts.unshift(String(val));
+      body += lbl+'<input name="'+c+'" list="dl_'+c+'" value="'+escAttr(val)+'"><datalist id="dl_'+c+'">'+opts.map(o => '<option value="'+escAttr(o)+'"></option>').join('')+'</datalist></div>';
+    } else if (ft === 'num') {
+      body += lbl+'<input name="'+c+'" type="number" step="any" value="'+escAttr(val)+'"></div>';
+    } else if (ft === 'date') {
+      body += lbl+'<input name="'+c+'" type="date" value="'+escAttr(String(val).slice(0,10))+'"></div>';
+    } else if (ft === 'time') {
+      body += lbl+'<input name="'+c+'" type="time" value="'+escAttr(String(val).slice(0,5))+'"></div>';
+    } else if (ft === 'dt') {
+      body += lbl+'<input name="'+c+'" type="datetime-local" value="'+escAttr(String(val).replace(' ','T').slice(0,16))+'"></div>';
+    } else if (ft === 'long') {
+      body += lbl+'<textarea name="'+c+'" rows="3">'+String(val).replace(/</g,'&lt;')+'</textarea></div>';
     } else {
-      const long = /description|notes|message|content|body|address/i.test(c);
-      body += long
-        ? '<textarea name="'+c+'" rows="3">'+String(val).replace(/</g,'&lt;')+'</textarea>'
-        : '<input name="'+c+'" value="'+String(val).replace(/"/g,'&quot;')+'">';
+      const itype = ft === 'email' ? 'email' : ft === 'url' ? 'url' : 'text';
+      body += lbl+'<input name="'+c+'" type="'+itype+'" value="'+escAttr(val)+'"></div>';
     }
-    body += '</div>';
   });
   body += '</div></form>';
   document.getElementById('modalBody').innerHTML = body;
@@ -776,10 +945,15 @@ async function saveModal() {
   const form = document.getElementById('modalForm');
   const data = {};
   new FormData(form).forEach((v, k) => {
-    if (v === 'true') data[k] = true;
-    else if (v === 'false') data[k] = false;
-    else if (!isNaN(v) && v !== '' && !isNaN(Number(v))) data[k] = Number(v);
-    else data[k] = v;
+    const ct = modalTypes[k] || '';
+    const isNum = /int|numeric|decimal|real|double/.test(ct);
+    const isJson = /json/.test(ct);
+    const isTyped = isNum || isJson || ct === 'boolean' || /^(date|time|timestamp)/.test(ct);
+    if (v === '') { data[k] = isTyped ? null : ''; return; }
+    if (ct === 'boolean' || (!ct && isBoolish(k) && (v === 'true' || v === 'false'))) { data[k] = (v === 'true'); return; }
+    if (isJson) { try { data[k] = JSON.parse(v); } catch(e) { data[k] = JSON.stringify(v); } return; }
+    if (isNum && !isNaN(Number(v))) { data[k] = Number(v); return; }
+    data[k] = v;
   });
   const method = modalId ? 'PUT' : 'POST';
   const path = '/api/crud/' + modalTable + (modalId ? '/' + modalId : '');
@@ -788,13 +962,21 @@ async function saveModal() {
     closeModal();
     await loadTable(modalTable);
     renderTable(modalTable);
-    toast('Data berhasil disimpan');
+    toast(t('saved'));
   } else {
-    toast('Gagal menyimpan: ' + (res ? JSON.stringify(res) : 'network error'), true);
+    toast(t('saveFail') + ': ' + (res ? JSON.stringify(res) : 'network error'), true);
   }
 }
 window.onclick = function(e) { if (e.target === document.getElementById('modal')) closeModal(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+// Session persistence: refresh tidak melempar ke halaman login
+if (localStorage.getItem('kita_admin_auth')) {
+  token = 'demo';
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  loadAll();
+}
+applyI18n();
 </script>
 </body>
 </html>

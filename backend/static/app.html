@@ -115,38 +115,38 @@ body.mode-senior .mini b{font-size:30px}
 <div id="splash" class="screen">
   <div class="logo-bubble">🔵</div>
   <h1>KITA</h1>
-  <p class="sub">Satu aplikasi, jaga semua</p>
+  <p class="sub" data-i18n="app.tagline">Satu aplikasi, jaga semua</p>
 </div>
 
 <div id="auth" class="screen hidden">
   <div class="card" style="max-width:420px">
     <div class="logo-bubble" style="width:64px;height:64px;font-size:32px;border-radius:20px">🔵</div>
-    <h1 style="text-align:center;font-size:24px">Masuk / Daftar</h1>
-    <p class="sub" style="text-align:center;margin-bottom:18px">Keluarga, keuangan &amp; kesehatan dalam satu tempat</p>
-    <div class="tabs"><button id="tabLogin" class="on" onclick="authTab('login')">Masuk</button><button id="tabReg" onclick="authTab('reg')">Daftar</button></div>
+    <h1 style="text-align:center;font-size:24px" data-i18n="auth.title">Masuk / Daftar</h1>
+    <p class="sub" style="text-align:center;margin-bottom:18px" data-i18n="auth.sub">Keluarga, keuangan &amp; kesehatan dalam satu tempat</p>
+    <div class="tabs"><button id="tabLogin" class="on" onclick="authTab('login')" data-i18n="auth.tabLogin">Masuk</button><button id="tabReg" onclick="authTab('reg')" data-i18n="auth.tabReg">Daftar</button></div>
     <div class="field"><label>Email</label><input id="aEmail" type="email" placeholder="email@keluarga.id"></div>
-    <div class="field" id="regPhoneWrap" class="hidden"><label>No. WhatsApp</label><input id="aPhone" placeholder="08xx"></div>
-    <div class="field"><label>Password</label><input id="aPass" type="password" placeholder="Minimal 4 karakter"></div>
-    <button class="btn" onclick="doAuth()">Lanjut</button>
+    <div class="field" id="regPhoneWrap" class="hidden"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="08xx"></div>
+    <div class="field"><label>Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
+    <button class="btn" onclick="doAuth()" data-i18n="auth.next">Lanjut</button>
     <div id="authErr" style="color:var(--bad);font-size:13px;margin-top:10px;text-align:center"></div>
   </div>
 </div>
 
 <!-- PROFILE PICKER -->
 <div id="picker" class="screen hidden">
-  <h1 style="margin-bottom:4px">Siapa yang menggunakan KITA?</h1>
-  <p class="sub" style="margin-bottom:22px">Pilih profil untuk menyesuaikan tampilan</p>
+  <h1 style="margin-bottom:4px" data-i18n="picker.title">Siapa yang menggunakan KITA?</h1>
+  <p class="sub" style="margin-bottom:22px" data-i18n="picker.sub">Pilih profil untuk menyesuaikan tampilan</p>
   <div class="picker-grid" id="profileGrid"></div>
-  <button class="btn ghost small" style="margin-top:20px" onclick="logout()">← Keluar</button>
+  <button class="btn ghost small" style="margin-top:20px" onclick="logout()" data-i18n="picker.logout">← Keluar</button>
 </div>
 
 <!-- PIN MODAL -->
 <div id="pinModal" class="modal center hidden">
   <div class="sheet" style="max-width:340px;text-align:center">
-    <h2 id="pinTitle" style="margin-bottom:6px">🔐 PIN Diperlukan</h2>
-    <p class="sub" id="pinSub">Masukkan PIN untuk mode ini</p>
+    <h2 id="pinTitle" style="margin-bottom:6px" data-i18n="pin.title">🔐 PIN Diperlukan</h2>
+    <p class="sub" id="pinSub" data-i18n="pin.sub">Masukkan PIN untuk mode ini</p>
     <div class="field" style="margin-top:16px"><input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;font-size:24px;letter-spacing:8px"></div>
-    <button class="btn" onclick="submitPin()">Buka</button>
+    <button class="btn" onclick="submitPin()" data-i18n="pin.open">Buka</button>
     <div id="pinErr" style="color:var(--bad);font-size:13px;margin-top:8px"></div>
   </div>
 </div>
@@ -156,7 +156,8 @@ body.mode-senior .mini b{font-size:30px}
   <div class="appbar">
     <div class="who"><span id="whoName">—</span><small id="whoMode">—</small></div>
     <div class="syncdot" id="syncDot" title="Status sinkronisasi"></div>
-    <button class="btn ghost small" onclick="switchProfile()">Ganti</button>
+    <button class="btn ghost small" onclick="toggleLang()" id="langBtn">EN</button>
+    <button class="btn ghost small" onclick="switchProfile()" data-i18n="app.switch">Ganti</button>
   </div>
   <div class="view" id="view"></div>
   <div class="bottomnav" id="bottomnav"></div>
@@ -178,6 +179,103 @@ let DB={};                                     // fetched rows
 let currentTab='home';
 let pendingPinProfile=null;
 
+/* ================= I18N (ID / EN) ================= */
+const I18N={
+id:{
+ 'app.tagline':'Satu aplikasi, jaga semua','app.switch':'Ganti',
+ 'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
+ 'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
+ 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal',
+ 'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar',
+ 'picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
+ 'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
+ 'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
+ 'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
+ 'sync.pending':' menunggu sinkron','sync.ok':'Semua data aman di server','sync.off':'Offline — data tersimpan lokal','sync.done':'Semua data tersinkron ✓',
+ 'tab.home':'Beranda','tab.tx':'Keuangan','tab.family':'Keluarga','tab.tools':'Alat','tab.quest':'Quest','tab.points':'Poin','tab.help':'Bantuan',
+ 'a.expMonth':'Pengeluaran bln ini','a.income':'Pemasukan','a.totalTx':'Total transaksi',
+ 'a.quick':'⚡ Aksi Cepat','a.addTx':'＋ Catat Transaksi','a.scan':'📷 Scan Struk','a.scam':'🛡️ Cek Penipuan','a.family':'👨‍👩‍👧 Pantau Keluarga',
+ 'a.lastTx':'💸 Transaksi Terakhir','a.noTx':'Belum ada transaksi','a.tx':'Transaksi',
+ 'a.allTx':'💸 Semua Transaksi','a.billsTitle':'🔁 Tagihan Berulang Terdeteksi','a.add':'＋ Tambah','a.loading':'Memuat…','a.last':'terakhir','a.makeRem':'💡 Buat reminder?',
+ 'a.noPattern':'Tidak ada pola berulang','a.noData':'Tidak ada data',
+ 'a.monitor':'👨‍👩‍👧 Pantauan Keluarga','a.kidLoc':'📍 Lokasi Terbaru Anak','a.noKid':'Belum ada profil anak',
+ 'a.battery':'baterai','a.locUpdated':'lokasi updated','a.from':'dari',
+ 'a.quota':'📊 Kuota Scan (Freemium)','a.thisMonth':'/20 bulan ini','a.scansLeft':' scan tersisa','a.quotaOut':'Kuota habis — upgrade untuk unlimited',
+ 'a.exportCsv':'⬇️ Ekspor CSV (pajak/reimburse)','a.scamTitle':'🛡️ Cek Pesan Mencurigakan','a.scamPh':'Tempel pesan WhatsApp di sini…','a.analyze':'Analisis',
+ 'scam.keywords':'Kata kunci:','scam.warn':'⚠️ Jangan klik link atau transfer apa pun. Konfirmasi langsung ke keluarga.','scam.ok':'✅ Pesan terlihat normal, tetap waspada.',
+ 'scam.pasteFirst':'Tempel pesan dulu',
+ 'c.points':'Poin','c.questsDone':'Quest selesai','c.today':'🗺️ Quest Hari Ini','c.noQuest':'Belum ada quest — minta Ayah/Bunda menambahkan!',
+ 'c.tree':'💡 Pohon Kebaikan','c.treeSub':'Setiap quest = air untuk pohon.','c.treeGrow':'Pohon berkembang! 🌸','c.treeWater':'Siram tiap hari! 💧',
+ 'c.profile':'⭐ Profil & Poin','c.totalPts':'Total poin:','c.weekSched':'📅 Jadwal Minggu Ini','c.noSched':'Belum ada jadwal',
+ 'c.help':'🛠️ Bantuan',
+ 'c.helpBody':'🤖 <b>Tanya Ayah/Bunda</b> kalau ada PR yang sulit ya!<br><br>🆘 Tekan tombol <b style="color:var(--bad)">SOS merah</b> di kanan bawah kalau butuh bantuan darurat.<br><br>🌳 Selesaikan quest untuk menyiram Pohon Kebaikanmu!',
+ 's.medsToday':'💊 Obat Hari Ini','s.left':'Sisa:','s.takenAt':'✅ Sudah diminum','s.takeBtn':'✅ SUDAH MINUM OBAT','s.noMeds':'Tidak ada obat aktif',
+ 's.remind':'⏰ Pengingat','s.daily':'setiap hari','s.noRemind':'Tidak ada pengingat',
+ 's.undoMsg':'✅ Obat dicatat diminum','s.cancelled':'Dibatalkan','s.undo':'BATALKAN',
+ 's.family':'👨‍👩‍👧 Keluarga',
+ 's.familyBody':'📞 Butuh bantuan? Tekan tombol <b style="color:var(--bad)">SOS</b> di kanan bawah layar.<br><br>👨‍👩‍👧‍👦 Keluarga bisa memantau obat & lokasi kamu dari aplikasi KITA mereka.',
+ 'sos.confirm':'Kirim SOS darurat ke keluarga?','sos.note':'Dari aplikasi KITA','sos.sent':'🆘 SOS terkirim ke keluarga',
+ 'tx.expense':'Pengeluaran','tx.income':'Pemasukan','tx.bill':'Tagihan','tx.receipt':'Struk',
+ 'm.type':'Tipe','m.amount':'Nominal (Rp)','m.merchant':'Merchant / Keterangan','m.cat':'Kategori','m.save':'Simpan',
+ 'm.scan':'📷 Scan Struk','m.photo':'Foto struk (opsional)','m.ocr':'Atau tempel hasil ketikan / paste teks OCR','m.process':'Proses',
+ 'm.saved':'✓ Hasil Scan','m.category':'Kategori:','m.fixAmt':'Koreksi nominal','m.saveTx':'Simpan Transaksi',
+ 'm.photoSaved':'Foto tersimpan','m.needOcr':'Tempel teks hasil OCR dulu (kamera→teks)','m.parseFail':'Gagal parse',
+ 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal',
+ 'm.scam':'🛡️ Cek Penipuan','m.scamPh':'Tempel pesan mencurigakan di sini…'
+},
+en:{
+ 'app.tagline':'One app, protects everyone','app.switch':'Switch',
+ 'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
+ 'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
+ 'auth.errReg':'Registration failed','auth.errLogin':'Login failed',
+ 'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out',
+ 'picker.empty':'No profiles yet. Register first to create one.',
+ 'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
+ 'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
+ 'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
+ 'sync.pending':' waiting to sync','sync.ok':'All data safe on server','sync.off':'Offline — data saved locally','sync.done':'All data synced ✓',
+ 'tab.home':'Home','tab.tx':'Finance','tab.family':'Family','tab.tools':'Tools','tab.quest':'Quest','tab.points':'Points','tab.help':'Help',
+ 'a.expMonth':'Spending this month','a.income':'Income','a.totalTx':'Total transactions',
+ 'a.quick':'⚡ Quick Actions','a.addTx':'＋ Add Transaction','a.scan':'📷 Scan Receipt','a.scam':'🛡️ Scam Check','a.family':'👨‍👩‍👧 Family Monitor',
+ 'a.lastTx':'💸 Recent Transactions','a.noTx':'No transactions yet','a.tx':'Transaction',
+ 'a.allTx':'💸 All Transactions','a.billsTitle':'🔁 Recurring Bills Detected','a.add':'＋ Add','a.loading':'Loading…','a.last':'last','a.makeRem':'💡 Create reminder?',
+ 'a.noPattern':'No recurring patterns','a.noData':'No data',
+ 'a.monitor':'👨‍👩‍👧 Family Monitor','a.kidLoc':"📍 Kids' Latest Location",'a.noKid':'No child profiles yet',
+ 'a.battery':'battery','a.locUpdated':'location updated','a.from':'from',
+ 'a.quota':'📊 Scan Quota (Freemium)','a.thisMonth':'/20 this month','a.scansLeft':' scans left','a.quotaOut':'Quota exhausted — upgrade for unlimited',
+ 'a.exportCsv':'⬇️ Export CSV (tax/reimburse)','a.scamTitle':'🛡️ Suspicious Message Check','a.scamPh':'Paste WhatsApp message here…','a.analyze':'Analyze',
+ 'scam.keywords':'Keywords:','scam.warn':'⚠️ Do not click links or transfer anything. Confirm directly with family.','scam.ok':'✅ Message looks normal, stay alert.',
+ 'scam.pasteFirst':'Paste a message first',
+ 'c.points':'Points','c.questsDone':'Quests done','c.today':"🗺️ Today's Quests",'c.noQuest':'No quests yet — ask Mom/Dad to add some!',
+ 'c.tree':'💡 Kindness Tree','c.treeSub':'Every quest = water for the tree.','c.treeGrow':'The tree is growing! 🌸','c.treeWater':'Water it daily! 💧',
+ 'c.profile':'⭐ Profile & Points','c.totalPts':'Total points:','c.weekSched':"📅 This Week's Schedule",'c.noSched':'No schedule yet',
+ 'c.help':'🛠️ Help',
+ 'c.helpBody':'🤖 <b>Ask Mom/Dad</b> if homework is tough!<br><br>🆘 Press the <b style="color:var(--bad)">red SOS</b> button at bottom right if you need urgent help.<br><br>🌳 Finish quests to water your Kindness Tree!',
+ 's.medsToday':"💊 Today's Medicine",'s.left':'Left:','s.takenAt':'✅ Taken at','s.takeBtn':'✅ TAKEN MY MEDS','s.noMeds':'No active medication',
+ 's.remind':'⏰ Reminders','s.daily':'every day','s.noRemind':'No reminders',
+ 's.undoMsg':'✅ Medication logged','s.cancelled':'Cancelled','s.undo':'UNDO',
+ 's.family':'👨‍👩‍👧 Family',
+ 's.familyBody':'📞 Need help? Press the <b style="color:var(--bad)">SOS</b> button at the bottom right.<br><br>👨‍👩‍👧‍👦 Your family can monitor your meds & location from their KITA app.',
+ 'sos.confirm':'Send emergency SOS to family?','sos.note':'From KITA app','sos.sent':'🆘 SOS sent to family',
+ 'tx.expense':'Expense','tx.income':'Income','tx.bill':'Bill','tx.receipt':'Receipt',
+ 'm.type':'Type','m.amount':'Amount (Rp)','m.merchant':'Merchant / Note','m.cat':'Category','m.save':'Save',
+ 'm.scan':'📷 Scan Receipt','m.photo':'Receipt photo (optional)','m.ocr':'Or paste OCR text','m.process':'Process',
+ 'm.saved':'✓ Scan Result','m.category':'Category:','m.fixAmt':'Correct amount','m.saveTx':'Save Transaction',
+ 'm.photoSaved':'Photo saved','m.needOcr':'Paste OCR text first (camera→text)','m.parseFail':'Parse failed',
+ 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount',
+ 'm.scam':'🛡️ Scam Check','m.scamPh':'Paste suspicious message here…'
+}};
+let LANG=localStorage.getItem('kita_lang')||((navigator.language||'').toLowerCase().startsWith('id')?'id':'en');
+function t(k){const d=I18N[LANG]||{};return d[k]!==undefined?d[k]:(I18N.id[k]!==undefined?I18N.id[k]:k)}
+function applyI18n(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-html]').forEach(e=>e.innerHTML=t(e.dataset.i18nHtml));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+  const lb=$('langBtn');if(lb)lb.textContent=LANG==='id'?'EN':'ID';
+}
+function toggleLang(){LANG=LANG==='id'?'en':'id';localStorage.setItem('kita_lang',LANG);applyI18n();if(profile){buildNav();render()}}
+
 function queue(){return S.get('kita_queue',[])}
 function saveQueue(q){S.set('kita_queue',q)}
 function enqueue(rec){const q=queue();q.push({...rec,_queuedAt:Date.now()});saveQueue(q);updateSyncDot();}
@@ -185,7 +283,7 @@ function updateSyncDot(){
   const d=$('syncDot'); if(!d)return;
   const pending=queue().length;
   d.className='syncdot'+(navigator.onLine?(pending?' pending':''):' off');
-  d.title=navigator.onLine?(pending?pending+' menunggu sinkron':'Semua data aman di server'):'Offline — data tersimpan lokal';
+  d.title=navigator.onLine?(pending?pending+t('sync.pending'):t('sync.ok')):t('sync.off');
 }
 async function syncNow(){
   if(!navigator.onLine)return;
@@ -207,7 +305,7 @@ async function syncNow(){
     const res=await api('/api/crud/'+u.table+'/'+u.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u.data)});
     if(res&&res.ok!==false){const nq=queue().filter(r=>r!==u);saveQueue(nq)}
   }
-  updateSyncDot(); if(queue().length===0) toast('Semua data tersinkron ✓');
+  updateSyncDot(); if(queue().length===0) toast(t('sync.done'));
 }
 window.addEventListener('online',()=>{updateSyncDot();syncNow()});
 window.addEventListener('offline',updateSyncDot);
@@ -221,11 +319,11 @@ async function doAuth(){
   if(authMode==='reg'){
     const r=await post('/api/register',{email,password:pass,phone});
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
-    else $('authErr').textContent=r.error||'Gagal daftar';
+    else $('authErr').textContent=r.error||t('auth.errReg');
   }else{
     const r=await post('/api/login',{email,password:pass});
     if(r.ok){session={user_id:r.user_id,email};S.set('kita_session',session);showPicker();}
-    else $('authErr').textContent=r.error||'Login gagal';
+    else $('authErr').textContent=r.error||t('auth.errLogin');
   }
 }
 async function showPicker(){
@@ -234,10 +332,10 @@ async function showPicker(){
   $('profileGrid').innerHTML=profiles.map(p=>{
     const g=p.age_group||'adult';
     const emo=g==='child'?'🧒':g==='senior'?'👵':'💼';
-    const label=g==='child'?'Anak SD':g==='senior'?'Lansia':'Dewasa';
+    const label=t('grp.'+(g==='child'?'child':g==='senior'?'senior':'adult'));
     return `<div class="pcard ${g==='child'?'child':g==='senior'?'senior':'adult'}" onclick="pickProfile(${p.id},'${(p.profile_name||'').replace(/'/g,'')}','${g}',${p.pin_security?'true':'false'})">
       <span class="emo">${emo}</span><div class="pn">${p.profile_name||label}</div><div class="pa">Mode ${label}</div></div>`;
-  }).join('')||'<p class="sub">Belum ada profil. Daftar dulu untuk membuat profil.</p>';
+  }).join('')||'<p class="sub">'+t('picker.empty')+'</p>';
 }
 function pickProfile(id,name,group,hasPin){
   pendingPinProfile={id,name,age_group:group};
@@ -245,17 +343,17 @@ function pickProfile(id,name,group,hasPin){
   else enterApp({id,name,age_group:group});
 }
 async function submitPin(){
-  const pin=$('pinInput').value; if(pin.length<4){$('pinErr').textContent='PIN 4 digit';return}
+  const pin=$('pinInput').value; if(pin.length<4){$('pinErr').textContent=t('pin.err4');return}
   const r=await post('/api/profile/pin',{profile_id:pendingPinProfile.id,pin});
   if(r.ok){$('pinModal').classList.add('hidden');enterApp(pendingPinProfile);pendingPinProfile=null;}
-  else $('pinErr').textContent=r.error||'PIN salah';
+  else $('pinErr').textContent=r.error||t('pin.wrong');
 }
 $('pinInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')submitPin()});
 function enterApp(p){
   profile=p;S.set('kita_profile',p);
   document.body.className=p.age_group==='senior'?'mode-senior':p.age_group==='child'?'mode-child':'';
   $('picker').classList.add('hidden');$('app').classList.remove('hidden');
-  $('whoName').textContent=p.name;$('whoMode').textContent=p.age_group==='senior'?'KITA Eyang':p.age_group==='child'?'KITA Junior':'KITA Pro';
+  $('whoName').textContent=p.name;$('whoMode').textContent=p.age_group==='senior'?t('mode.eyang'):p.age_group==='child'?t('mode.junior'):t('mode.pro');
   $('sosFab').classList.remove('hidden');
   buildNav();loadData();updateSyncDot();
 }
@@ -264,13 +362,13 @@ function logout(){S.set('kita_session',null);S.set('kita_profile',null);location
 
 /* ================= DATA ================= */
 const TABS={
-  adult:[['home','🏠','Beranda'],['tx','💸','Keuangan'],['family','👨‍👩‍👧','Keluarga'],['tools','🛠️','Alat']],
-  child:[['home','🗺️','Quest'],['profile','⭐','Poin'],['tools','🛠️','Bantuan']],
-  senior:[['home','🏠','Beranda'],['meds','💊','Obat'],['family','👨‍👩‍👧','Keluarga']]
+  adult:[['home','🏠','tab.home'],['tx','💸','tab.tx'],['family','👨‍👩‍👧','tab.family'],['tools','🛠️','tab.tools']],
+  child:[['home','🗺️','tab.quest'],['profile','⭐','tab.points'],['tools','🛠️','tab.help']],
+  senior:[['home','🏠','tab.home'],['meds','💊','tab.help'],['family','👨‍👩‍👧','tab.family']]
 };
 function buildNav(){
   const tabs=TABS[profile.age_group]||TABS.adult;
-  $('bottomnav').innerHTML=tabs.map(t=>`<button class="${t[0]===currentTab?'on':''}" onclick="go('${t[0]}')"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('');
+  $('bottomnav').innerHTML=tabs.map(tb=>`<button class="${tb[0]===currentTab?'on':''}" onclick="go('${tb[0]}')"><span class="ic">${tb[1]}</span>${t(tb[2])}</button>`).join('');
 }
 function go(t){currentTab=t;buildNav();render()}
 async function loadData(){
@@ -293,38 +391,38 @@ function renderAdultHome(){
   const bills=DB.child_schedules.length;
   $('view').innerHTML=`
     <div class="stat-row">
-      <div class="mini"><b style="color:var(--bad)">${fmt(exp)}</b><span>Pengeluaran bln ini</span></div>
-      <div class="mini"><b style="color:var(--ok)">${fmt(inc)}</b><span>Pemasukan</span></div>
-      <div class="mini"><b>${tx.length}</b><span>Total transaksi</span></div>
+      <div class="mini"><b style="color:var(--bad)">${fmt(exp)}</b><span>${t('a.expMonth')}</span></div>
+      <div class="mini"><b style="color:var(--ok)">${fmt(inc)}</b><span>${t('a.income')}</span></div>
+      <div class="mini"><b>${tx.length}</b><span>${t('a.totalTx')}</span></div>
     </div>
-    <div class="sec">⚡ Aksi Cepat</div>
+    <div class="sec">${t('a.quick')}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <button class="btn" onclick="openAddTx()">＋ Catat Transaksi</button>
-      <button class="btn ghost" onclick="openScan()">📷 Scan Struk</button>
-      <button class="btn ghost" onclick="openScam()">🛡️ Cek Penipuan</button>
-      <button class="btn ghost" onclick="go('family')">👨‍👩‍👧 Pantau Keluarga</button>
+      <button class="btn" onclick="openAddTx()">${t('a.addTx')}</button>
+      <button class="btn ghost" onclick="openScan()">${t('a.scan')}</button>
+      <button class="btn ghost" onclick="openScam()">${t('a.scam')}</button>
+      <button class="btn ghost" onclick="go('family')">${t('a.family')}</button>
     </div>
-    <div class="sec">💸 Transaksi Terakhir</div>
-    ${tx.slice(0,8).map(t=>rowTx(t)).join('')||'<div class="empty">Belum ada transaksi</div>'}`;
+    <div class="sec">${t('a.lastTx')}</div>
+    ${tx.slice(0,8).map(t=>rowTx(t)).join('')||'<div class="empty">'+t('a.noTx')+'</div>'}`;
 }
-function rowTx(t){
-  const inc=t.transaction_type==='income';
-  return `<div class="row-card"><div class="ic">${inc?'📈':'🧾'}</div><div class="tx"><b>${esc(t.merchant_name||t.category||'Transaksi')}</b><span>${esc((t.transaction_date||'').slice(0,10))} • ${esc(t.transaction_type)}</span></div><div class="amt ${inc?'in':'out'}">${inc?'+':'−'}${fmt(t.amount)}</div></div>`;
+function rowTx(r){
+  const inc=r.transaction_type==='income';
+  return `<div class="row-card"><div class="ic">${inc?'📈':'🧾'}</div><div class="tx"><b>${esc(r.merchant_name||r.category||t('a.tx'))}</b><span>${esc((r.transaction_date||'').slice(0,10))} • ${esc(r.transaction_type)}</span></div><div class="amt ${inc?'in':'out'}">${inc?'+':'−'}${fmt(r.amount)}</div></div>`;
 }
 function renderAdultTx(){
   const tx=DB.transactions.filter(t=>t.user_id===session.user_id);
-  $('view').innerHTML=`<div class="sec">💸 Semua Transaksi (${tx.length})</div>
-    <button class="btn small" style="margin-bottom:12px" onclick="openAddTx()">＋ Tambah</button>
-    ${tx.map(t=>rowTx(t)).join('')||'<div class="empty">Belum ada transaksi</div>'}
-    <div class="sec">🔁 Tagihan Berulang Terdeteksi</div><div id="billsBox"><div class="empty">Memuat…</div></div>`;
+  $('view').innerHTML=`<div class="sec">${t('a.allTx')} (${tx.length})</div>
+    <button class="btn small" style="margin-bottom:12px" onclick="openAddTx()">${t('a.add')}</button>
+    ${tx.map(t=>rowTx(t)).join('')||'<div class="empty">'+t('a.noTx')+'</div>'}
+    <div class="sec">${t('a.billsTitle')}</div><div id="billsBox"><div class="empty">${t('a.loading')}</div></div>`;
   api('/api/bills/detect?user_id='+session.user_id).then(b=>{
-    $('billsBox').innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences}x • terakhir ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">💡 Buat reminder?</div>':''}</div></div>`).join('')||'<div class="empty">Tidak ada pola berulang</div>';
+    $('billsBox').innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences}x • ${t('a.last')} ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+t('a.makeRem')+'</div>':''}</div></div>`).join('')||'<div class="empty">'+t('a.noPattern')+'</div>';
   });
 }
 function renderAdultFamily(){
   const kids=Object.keys(DB.child_schedules.reduce((a,s)=>{if(s.profile_id)a[s.profile_id]=1;return a},{}));
-  $('view').innerHTML=`<div class="sec">👨‍👩‍👧 Pantauan Keluarga</div><div id="famBox"><div class="empty">Memuat…</div></div>
-    <div class="sec">📍 Lokasi Terbaru Anak</div><div id="locBox"></div>`;
+  $('view').innerHTML=`<div class="sec">${t('a.monitor')}</div><div id="famBox"><div class="empty">${t('a.loading')}</div></div>
+    <div class="sec">${t('a.kidLoc')}</div><div id="locBox"></div>`;
   const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&p.user_id===session.user_id);
   let html='';
   childProfiles.forEach(p=>{
@@ -332,37 +430,37 @@ function renderAdultFamily(){
       const loc=DB.user_locations.filter(l=>l.profile_id===p.id).sort((a,b)=>(b.captured_at||'').localeCompare(a.captured_at||''))[0];
       const zone=loc&&DB.safe_zones.find(z=>z.profile_id===p.id);
       let dist='';
-      if(loc&&zone){const R=6371000,dLa=(zone.latitude-loc.latitude)*Math.PI/180,dLo=(zone.longitude-loc.longitude)*Math.PI/180;const h=Math.sin(dLa/2)**2+Math.cos(loc.latitude*Math.PI/180)*Math.cos(zone.latitude*Math.PI/180)*Math.sin(dLo/2)**2;dist=Math.round(2*R*Math.asin(Math.sqrt(h)))+'m dari '+zone.zone_name;}
-      html+=`<div class="row-card"><div class="ic">🧒</div><div class="tx"><b>${esc(p.profile_name)}</b><span>Task ${sm.schedule_done||0}/${sm.schedule_total||0} • Poin ${sm.points||0} • Obat ${sm.meds_taken||0}/${sm.meds_total||0}</span>${loc?`<span style="font-size:11px">📍 ${dist||'lokasi updated'}</span>`:''}</div></div>`;
-      $('famBox').innerHTML=html||'<div class="empty">Tidak ada data</div>';
+      if(loc&&zone){const R=6371000,dLa=(zone.latitude-loc.latitude)*Math.PI/180,dLo=(zone.longitude-loc.longitude)*Math.PI/180;const h=Math.sin(dLa/2)**2+Math.cos(loc.latitude*Math.PI/180)*Math.cos(zone.latitude*Math.PI/180)*Math.sin(dLo/2)**2;dist=Math.round(2*R*Math.asin(Math.sqrt(h)))+'m '+t('a.from')+' '+zone.zone_name;}
+      html+=`<div class="row-card"><div class="ic">🧒</div><div class="tx"><b>${esc(p.profile_name)}</b><span>Task ${sm.schedule_done||0}/${sm.schedule_total||0} • Poin ${sm.points||0} • Obat ${sm.meds_taken||0}/${sm.meds_total||0}</span>${loc?`<span style="font-size:11px">📍 ${dist||t('a.locUpdated')}</span>`:''}</div></div>`;
+      $('famBox').innerHTML=html||'<div class="empty">'+t('a.noData')+'</div>';
     });
   });
-  if(!childProfiles.length)$('famBox').innerHTML='<div class="empty">Belum ada profil anak</div>';
+  if(!childProfiles.length)$('famBox').innerHTML='<div class="empty">'+t('a.noKid')+'</div>';
   const childLocs=DB.user_locations.filter(l=>childProfiles.some(p=>p.id===l.profile_id)).slice(0,5);
-  $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${l.latitude?.toFixed(4)}, ${l.longitude?.toFixed(4)}</b><span>${esc((l.captured_at||'').slice(0,16))} • baterai ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty">Belum ada data lokasi</div>';
+  $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${l.latitude?.toFixed(4)}, ${l.longitude?.toFixed(4)}</b><span>${esc((l.captured_at||'').slice(0,16))} • ${t('a.battery')} ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty">'+t('a.noData')+'</div>';
 }
 function renderAdultTools(){
   api('/api/usage?user_id='+session.user_id).then(u=>{
     const pct=Math.min(100,(u.scans_this_month||0)/20*100);
     $('view').innerHTML=`
-    <div class="card"><h3 style="margin-bottom:8px">📊 Kuota Scan (Freemium)</h3>
-      <div style="font-size:26px;font-weight:800">${u.scans_this_month||0}<span style="font-size:14px;color:var(--mut)">/20 bulan ini</span></div>
+    <div class="card"><h3 style="margin-bottom:8px">${t('a.quota')}</h3>
+      <div style="font-size:26px;font-weight:800">${u.scans_this_month||0}<span style="font-size:14px;color:var(--mut)">${t('a.thisMonth')}</span></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <p class="sub" style="margin-top:8px">${u.remaining>0?u.remaining+' scan tersisa':'Kuota habis — upgrade untuk unlimited'}</p>
-      <button class="btn ghost small" style="margin-top:10px" onclick="exportCsv()">⬇️ Ekspor CSV (pajak/reimburse)</button>
+      <p class="sub" style="margin-top:8px">${u.remaining>0?u.remaining+t('a.scansLeft'):t('a.quotaOut')}</p>
+      <button class="btn ghost small" style="margin-top:10px" onclick="exportCsv()">${t('a.exportCsv')}</button>
     </div>
-    <div class="card"><h3 style="margin-bottom:8px">🛡️ Cek Pesan Mencurigakan</h3>
-      <div class="field"><textarea id="scamText" rows="3" placeholder="Tempel pesan WhatsApp di sini…"></textarea></div>
-      <button class="btn" onclick="checkScam()">Analisis</button><div id="scamRes" style="margin-top:10px"></div>
+    <div class="card"><h3 style="margin-bottom:8px">${t('a.scamTitle')}</h3>
+      <div class="field"><textarea id="scamText" rows="3" data-i18n-ph="a.scamPh" placeholder="Tempel pesan WhatsApp di sini…"></textarea></div>
+      <button class="btn" onclick="checkScam()">${t('a.analyze')}</button><div id="scamRes" style="margin-top:10px"></div>
     </div>`;
   });
 }
 function exportCsv(){window.open('/api/export/finance?user_id='+session.user_id,'_blank')}
 async function checkScam(){
-  const text=$('scamText').value.trim(); if(!text)return toast('Tempel pesan dulu',true);
+  const text=$('scamText').value.trim(); if(!text)return toast(t('scam.pasteFirst'),true);
   const r=await post('/api/scam/check',{text});
   const c=r.score>=75?'var(--bad)':r.score>=50?'var(--warn)':'var(--ok)';
-  $('scamRes').innerHTML=`<div class="row-card" style="border-left:4px solid ${c}"><div class="tx"><b style="color:${c}">${r.score}% — ${r.verdict}</b><span>Kata kunci: ${(r.matched||[]).join(', ')||'-'}</span></div></div>`;
+  $('scamRes').innerHTML=`<div class="row-card" style="border-left:4px solid ${c}"><div class="tx"><b style="color:${c}">${r.score}% — ${r.verdict}</b><span>${t('scam.keywords')} ${(r.matched||[]).join(', ')||'-'}</span></div></div>`;
 }
 
 /* ================= RENDER: CHILD ================= */
@@ -374,14 +472,14 @@ function renderChild(){
   const done=quests.filter(q=>q.done).length,pts=done*50;
   $('view').innerHTML=`
     <div class="stat-row" style="grid-template-columns:1fr 1fr">
-      <div class="mini"><b style="color:var(--brand)">${pts}</b><span>Poin</span></div>
-      <div class="mini"><b>${done}/${quests.length}</b><span>Quest selesai</span></div>
+      <div class="mini"><b style="color:var(--brand)">${pts}</b><span>${t('c.points')}</span></div>
+      <div class="mini"><b>${done}/${quests.length}</b><span>${t('c.questsDone')}</span></div>
     </div>
-    <div class="sec">🗺️ Quest Hari Ini</div>
+    <div class="sec">${t('c.today')}</div>
     ${quests.map(q=>`<div class="quest ${q.done?'done':''}" onclick="toggleQuest('${q.table}',${q.id},${!q.done})">
-      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`).join('')||'<div class="empty">Belum ada quest — minta Ayah/Bunda menambahkan!</div>'}
-    <div class="sec">💡 Pohon Kebaikan</div>
-    <div class="card" style="text-align:center"><div style="font-size:52px">🌳</div><p class="sub">Setiap quest = air untuk pohon. ${pts>=200?'Pohon berkembang! 🌸':'Siram tiap hari! 💧'}</p></div>`;
+      <div class="check">${q.done?'✓':''}</div><div class="qt"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></div><div class="pts">+${q.pts}</div></div>`).join('')||'<div class="empty">'+t('c.noQuest')+'</div>'}
+    <div class="sec">${t('c.tree')}</div>
+    <div class="card" style="text-align:center"><div style="font-size:52px">🌳</div><p class="sub">${t('c.treeSub')} ${pts>=200?t('c.treeGrow'):t('c.treeWater')}</p></div>`;
 }
 async function toggleQuest(table,id,done){
   const q=queue().find(r=>r.op==='update'&&r.table===table&&r.id===id);
@@ -393,15 +491,15 @@ async function toggleQuest(table,id,done){
   render(); syncNow();
 }
 function renderChildProfile(){
-  $('view').innerHTML=`<div class="sec">⭐ Profil &amp; Poin</div>
+  $('view').innerHTML=`<div class="sec">${t('c.profile')}</div>
     <div class="card" style="text-align:center"><div style="font-size:56px">🏆</div>
-    <h2>${esc(profile.name)}</h2><p class="sub">Total poin: <b style="color:var(--brand)">${DB.child_schedules.filter(s=>s.profile_id===profile.id&&s.is_completed).length*50+DB.todo_tasks.filter(t=>t.profile_id===profile.id&&t.is_completed).length*50}</b></p></div>
-    <div class="sec">📅 Jadwal Minggu Ini</div>
-    ${DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>`<div class="row-card"><div class="ic">📅</div><div class="tx"><b>${esc(s.activity_name)}</b><span>${s.day_of_week} ${s.start_time||''}-${s.end_time||''}</span></div>${s.is_completed?'<span class="pill" style="background:#dcfce7;color:#166534">✓</span>':''}</div>`).join('')||'<div class="empty">Belum ada jadwal</div>'}`;
+    <h2>${esc(profile.name)}</h2><p class="sub">${t('c.totalPts')} <b style="color:var(--brand)">${DB.child_schedules.filter(s=>s.profile_id===profile.id&&s.is_completed).length*50+DB.todo_tasks.filter(t=>t.profile_id===profile.id&&t.is_completed).length*50}</b></p></div>
+    <div class="sec">${t('c.weekSched')}</div>
+    ${DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>`<div class="row-card"><div class="ic">📅</div><div class="tx"><b>${esc(s.activity_name)}</b><span>${s.day_of_week} ${s.start_time||''}-${s.end_time||''}</span></div>${s.is_completed?'<span class="pill" style="background:#dcfce7;color:#166534">✓</span>':''}</div>`).join('')||'<div class="empty">'+t('c.noSched')+'</div>'}`;
 }
 function renderChildTools(){
-  $('view').innerHTML=`<div class="sec">🛠️ Bantuan</div>
-    <div class="card"><p style="font-size:15px;line-height:1.7">🤖 <b>Tanya Ayah/Bunda</b> kalau ada PR yang sulit ya!<br><br>🆘 Tekan tombol <b style="color:var(--bad)">SOS merah</b> di kanan bawah kalau butuh bantuan darurat.<br><br>🌳 Selesaikan quest untuk menyiram Pohon Kebaikanmu!</p></div>`;
+  $('view').innerHTML=`<div class="sec">${t('c.help')}</div>
+    <div class="card"><p style="font-size:15px;line-height:1.7">${t('c.helpBody')}</p></div>`;
 }
 
 /* ================= RENDER: SENIOR ================= */
@@ -409,18 +507,18 @@ function renderSeniorHome(){
   const meds=DB.medications.filter(m=>m.profile_id===profile.id&&m.is_active!==false);
   const todayMeds=DB.medication_logs.filter(l=>l.profile_id===profile.id&&(l.scheduled_time||'').startsWith(new Date().toISOString().slice(0,10)));
   $('view').innerHTML=`
-    <div class="sec">💊 Obat Hari Ini</div>
+    <div class="sec">${t('s.medsToday')}</div>
     ${meds.map(m=>{
       const log=todayMeds.find(l=>l.medication_id===m.id&&l.status==='taken');
       return `<div class="med-big"><h3>💊 ${esc(m.medication_name)}</h3>
         <p>${esc(m.dosage_instructions||'')}</p>
-        <p style="margin-top:6px">Sisa: <b>${m.remaining_stock??'?'} tablet</b></p>
-        ${log?'<div style="margin-top:14px;font-size:24px">✅ Sudah diminum '+esc((log.taken_time||'').slice(11,16))+'</div>'
-              :`<button class="btn" style="margin-top:16px" onclick="markMed(${m.id})">✅ SUDAH MINUM OBAT</button>`}
+        <p style="margin-top:6px">${t('s.left')} <b>${m.remaining_stock??'?'} tablet</b></p>
+        ${log?'<div style="margin-top:14px;font-size:24px">✅ '+t('s.takenAt')+' '+esc((log.taken_time||'').slice(11,16))+'</div>'
+              :`<button class="btn" style="margin-top:16px" onclick="markMed(${m.id})">${t('s.takeBtn')}</button>`}
       </div>`;
-    }).join('')||'<div class="empty">Tidak ada obat aktif</div>'}
-    <div class="sec">⏰ Pengingat</div>
-    ${DB.reminders.filter(r=>r.profile_id===profile.id&&r.is_active!==false).map(r=>`<div class="row-card"><div class="ic">⏰</div><div class="tx"><b>${esc(r.title)}</b><span>${esc((r.reminder_time||'').slice(0,5))} setiap hari</span></div></div>`).join('')||'<div class="empty">Tidak ada pengingat</div>'}`;
+    }).join('')||'<div class="empty">'+t('s.noMeds')+'</div>'}
+    <div class="sec">${t('s.remind')}</div>
+    ${DB.reminders.filter(r=>r.profile_id===profile.id&&r.is_active!==false).map(r=>`<div class="row-card"><div class="ic">⏰</div><div class="tx"><b>${esc(r.title)}</b><span>${esc((r.reminder_time||'').slice(0,5))} ${t('s.daily')}</span></div></div>`).join('')||'<div class="empty">'+t('s.noRemind')+'</div>'}`;
 }
 function markMed(medId){
   const m=DB.medications.find(x=>x.id===medId); if(!m)return;
@@ -429,33 +527,33 @@ function markMed(medId){
   enqueue(rec);
   // optimistic
   DB.medication_logs.push({id:'tmp-'+Date.now(),...rec.data});
-  showUndo('✅ Obat dicatat diminum',async()=>{
+  showUndo(t('s.undoMsg'),async()=>{
     const q=queue();const idx=q.findIndex(r=>r.client_id===rec.client_id);
     if(idx>=0){q.splice(idx,1);saveQueue(q);DB.medication_logs=DB.medication_logs.filter(l=>l.client_id!==rec.client_id);}
-    renderSeniorHome();toast('Dibatalkan');syncNow();
+    renderSeniorHome();toast(t('s.cancelled'));syncNow();
   });
   renderSeniorHome();
   // jangan sync langsung — beri window 5 detik untuk undo (offline-first queue)
 }
 function renderSeniorFamily(){
-  $('view').innerHTML=`<div class="sec">👨‍👩‍👧 Keluarga</div>
-    <div class="card"><p style="font-size:17px;line-height:1.8">📞 Butuh bantuan? Tekan tombol <b style="color:var(--bad)">SOS</b> di kanan bawah layar.<br><br>👨‍👩‍👧‍👦 Keluarga bisa memantau obat &amp; lokasi kamu dari aplikasi KITA mereka.</p></div>`;
+  $('view').innerHTML=`<div class="sec">${t('s.family')}</div>
+    <div class="card"><p style="font-size:17px;line-height:1.8">${t('s.familyBody')}</p></div>`;
 }
 
 /* ================= SOS & TOAST & MODALS ================= */
 async function doSos(){
-  if(!confirm('Kirim SOS darurat ke keluarga?'))return;
+  if(!confirm(t('sos.confirm')))return;
   const pos=await new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),()=>res({})):{lat:null,lon:null});
-  const r=await post('/api/sos',{profile_id:profile.id,...pos,note:'Dari aplikasi KITA'});
+  const r=await post('/api/sos',{profile_id:profile.id,...pos,note:t('sos.note')});
   if(r.ok&&r.whatsapp_url)window.open(r.whatsapp_url,'_blank');
-  toast('🆘 SOS terkirim ke keluarga');
+  toast(t('sos.sent'));
 }
 function toast(msg,err){
   const t=document.createElement('div');t.className='toast';t.style.borderLeft='4px solid '+(err?'var(--bad)':'var(--ok)');t.textContent=msg;
   $('toastRoot').appendChild(t);setTimeout(()=>t.remove(),3500);
 }
 function showUndo(msg,fn){
-  $('undoRoot').innerHTML=`<div class="undo-bar"><span>↩️ ${msg}</span><span id="undoCount">5</span><button onclick="undoAction()">BATALKAN</button></div>`;
+  $('undoRoot').innerHTML=`<div class="undo-bar"><span>↩️ ${msg}</span><span id="undoCount">5</span><button onclick="undoAction()">${t('s.undo')}</button></div>`;
   window._undoFn=fn;let c=5;const iv=setInterval(()=>{c--;const e=$('undoCount');if(e)e.textContent=c;if(c<=0){clearInterval(iv);$('undoRoot').innerHTML='';window._undoFn=null}},1000);
 }
 function undoAction(){if(window._undoFn){window._undoFn();window._undoFn=null;$('undoRoot').innerHTML=''}}
@@ -465,28 +563,28 @@ function closeModal(){$('modalRoot').innerHTML=''}
 
 /* ---- add transaction ---- */
 function openAddTx(){
-  openModal(`<h2 style="margin-bottom:14px">＋ Catat Transaksi</h2>
-    <div class="field"><label>Tipe</label><select id="txType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option><option value="bill">Tagihan</option><option value="receipt">Struk</option></select></div>
-    <div class="field"><label>Nominal (Rp)</label><input id="txAmt" type="number" inputmode="numeric" placeholder="150000"></div>
-    <div class="field"><label>Merchant / Keterangan</label><input id="txMerch" placeholder="Indomaret, Gaji, PLN…"></div>
-    <div class="field"><label>Kategori</label><input id="txCat" placeholder="Makanan, Transport, …"></div>
-    <button class="btn" onclick="saveTx()">Simpan</button>`);
+  openModal(`<h2 style="margin-bottom:14px">${t('a.addTx')}</h2>
+    <div class="field"><label>${t('m.type')}</label><select id="txType"><option value="expense">${t('tx.expense')}</option><option value="income">${t('tx.income')}</option><option value="bill">${t('tx.bill')}</option><option value="receipt">${t('tx.receipt')}</option></select></div>
+    <div class="field"><label>${t('m.amount')}</label><input id="txAmt" type="number" inputmode="numeric" placeholder="150000"></div>
+    <div class="field"><label>${t('m.merchant')}</label><input id="txMerch" placeholder="Indomaret, Gaji, PLN…"></div>
+    <div class="field"><label>${t('m.cat')}</label><input id="txCat" placeholder="Makanan, Transport, …"></div>
+    <button class="btn" onclick="saveTx()">${t('m.save')}</button>`);
 }
 async function saveTx(){
-  const amt=Number($('txAmt').value);if(!amt)return toast('Isi nominal',true);
+  const amt=Number($('txAmt').value);if(!amt)return toast(t('m.fillAmt'),true);
   const rec={table:'transactions',client_id:'tx-'+Date.now(),data:{
     user_id:session.user_id,transaction_type:$('txType').value,amount:amt,
     merchant_name:$('txMerch').value||null,category:$('txCat').value||null,
     transaction_date:new Date().toISOString().slice(0,19).replace('T',' ')}};
-  enqueue(rec);DB.transactions.push({id:'tmp',...rec.data});closeModal();render();syncNow();toast('Transaksi tercatat');
+  enqueue(rec);DB.transactions.push({id:'tmp',...rec.data});closeModal();render();syncNow();toast(t('m.txSaved'));
 }
 /* ---- scan receipt (OCR heuristic + optional photo upload) ---- */
 function openScan(){
-  openModal(`<h2 style="margin-bottom:14px">📷 Scan Struk</h2>
-    <div class="field"><label>Foto struk (opsional)</label><input type="file" id="scanFile" accept="image/*" onchange="previewScan(this)"></div>
+  openModal(`<h2 style="margin-bottom:14px">${t('m.scan')}</h2>
+    <div class="field"><label>${t('m.photo')}</label><input type="file" id="scanFile" accept="image/*" onchange="previewScan(this)"></div>
     <div id="scanPrev"></div>
-    <div class="field"><label>Atau tempel hasil ketikan / paste teks OCR</label><textarea id="scanText" rows="4" placeholder="SUPER INDIKASI… TOTAL 145.000…"></textarea></div>
-    <button class="btn" onclick="doScan()">Proses</button>`);
+    <div class="field"><label>${t('m.ocr')}</label><textarea id="scanText" rows="4" placeholder="SUPER INDIKASI… TOTAL 145.000…"></textarea></div>
+    <button class="btn" onclick="doScan()">${t('m.process')}</button>`);
 }
 function previewScan(inp){
   const f=inp.files[0];if(!f)return;
@@ -498,34 +596,34 @@ async function doScan(){
   let r;
   if(window._scanFile){
     const up=await fetch('/api/upload?name='+encodeURIComponent(window._scanFile.name),{method:'POST',body:window._scanFile});
-    const u=await up.json();if(u.ok)toast('Foto tersimpan');
+    const u=await up.json();if(u.ok)toast(t('m.photoSaved'));
   }
   if(text){r=await post('/api/ocr/parse',{text});}
-  else{toast('Tempel teks hasil OCR dulu (kamera→teks)',true);return}
+  else{toast(t('m.needOcr'),true);return}
   if(r.ok){
-    openModal(`<h2 style="margin-bottom:14px">✓ Hasil Scan</h2>
-      <div class="row-card"><div class="ic">🧾</div><div class="tx"><b>${esc(r.merchant_name||'-')}</b><span>Kategori: ${esc(r.category)} • ${fmt(r.amount)}</span></div></div>
-      <div class="field" style="margin-top:14px"><label>Koreksi nominal</label><input id="scanAmt" type="number" value="${r.amount||''}"></div>
-      <button class="btn" onclick="saveScan('${esc(r.merchant_name||'')}','${esc(r.category||'')}')">Simpan Transaksi</button>`);
-  }else toast('Gagal parse',true);
+    openModal(`<h2 style="margin-bottom:14px">${t('m.saved')}</h2>
+      <div class="row-card"><div class="ic">🧾</div><div class="tx"><b>${esc(r.merchant_name||'-')}</b><span>${t('m.category')} ${esc(r.category)} • ${fmt(r.amount)}</span></div></div>
+      <div class="field" style="margin-top:14px"><label>${t('m.fixAmt')}</label><input id="scanAmt" type="number" value="${r.amount||''}"></div>
+      <button class="btn" onclick="saveScan('${esc(r.merchant_name||'')}','${esc(r.category||'')}')">${t('m.saveTx')}</button>`);
+  }else toast(t('m.parseFail'),true);
 }
 function saveScan(merch,cat){
   const amt=Number($('scanAmt').value)||0;
   const rec={table:'transactions',client_id:'tx-'+Date.now(),data:{user_id:session.user_id,transaction_type:cat==='Pemasukan'?'income':'expense',amount:amt,merchant_name:merch||null,category:cat==='Lainnya'?null:cat,transaction_date:new Date().toISOString().slice(0,19).replace('T',' '),raw_ocr_text:$('scanText')?.value||null}};
-  enqueue(rec);DB.transactions.push({id:'tmp',...rec.data});closeModal();render();syncNow();toast('Struk tersimpan');
+  enqueue(rec);DB.transactions.push({id:'tmp',...rec.data});closeModal();render();syncNow();toast(t('m.receiptSaved'));
 }
 /* ---- scam ---- */
 function openScam(){
-  openModal(`<h2 style="margin-bottom:14px">🛡️ Cek Penipuan</h2>
-    <div class="field"><textarea id="scamIn" rows="5" placeholder="Tempel pesan mencurigakan di sini…"></textarea></div>
-    <button class="btn" onclick="runScam()">Analisis</button><div id="scamOut" style="margin-top:12px"></div>`);
+  openModal(`<h2 style="margin-bottom:14px">${t('m.scam')}</h2>
+    <div class="field"><textarea id="scamIn" rows="5" data-i18n-ph="m.scamPh" placeholder="Tempel pesan mencurigakan di sini…"></textarea></div>
+    <button class="btn" onclick="runScam()">${t('a.analyze')}</button><div id="scamOut" style="margin-top:12px"></div>`);
 }
 async function runScam(){
   const text=$('scamIn').value.trim();if(!text)return;
   const r=await post('/api/scam/check',{text});
   const c=r.score>=75?'var(--bad)':r.score>=50?'var(--warn)':'var(--ok)';
-  $('scamOut').innerHTML=`<div class="row-card" style="border-left:5px solid ${c}"><div class="tx"><b style="font-size:18px;color:${c}">${r.score}% — ${r.verdict}</b><span>Kata kunci: ${(r.matched||[]).join(', ')||'tidak ada'}</span></div></div>
-    <p class="sub" style="margin-top:10px">${r.score>=50?'⚠️ Jangan klik link atau transfer apa pun. Konfirmasi langsung ke keluarga.':'✅ Pesan terlihat normal, tetap waspada.'}</p>`;
+  $('scamOut').innerHTML=`<div class="row-card" style="border-left:5px solid ${c}"><div class="tx"><b style="font-size:18px;color:${c}">${r.score}% — ${r.verdict}</b><span>${t('scam.keywords')} ${(r.matched||[]).join(', ')||'—'}</span></div></div>
+    <p class="sub" style="margin-top:10px">${r.score>=50?t('scam.warn'):t('scam.ok')}</p>`;
 }
 
 /* ================= ROUTER ================= */
@@ -534,6 +632,7 @@ function render(){
   if(profile.age_group==='adult'){ $('view').innerHTML=''; if(currentTab==='home')renderAdultHome();else if(currentTab==='tx')renderAdultTx();else if(currentTab==='family')renderAdultFamily();else renderAdultTools();}
   else if(profile.age_group==='child'){if(currentTab==='home')renderChild();else if(currentTab==='profile')renderChildProfile();else renderChildTools();}
   else{if(currentTab==='home')renderSeniorHome();else if(currentTab==='meds')renderSeniorHome();else renderSeniorFamily();}
+  applyI18n();
 }
 
 /* ================= BOOT ================= */
@@ -542,12 +641,13 @@ function render(){
   if(session){
     // preload profiles for family view
     DB._profiles=(await api('/api/crud/user_profiles')||[]);
-    if(profile){document.body.className=profile.age_group==='senior'?'mode-senior':profile.age_group==='child'?'mode-child':'';$('splash').classList.add('hidden');$('app').classList.remove('hidden');$('whoName').textContent=profile.name;$('whoMode').textContent=profile.age_group==='senior'?'KITA Eyang':profile.age_group==='child'?'KITA Junior':'KITA Pro';$('sosFab').classList.remove('hidden');buildNav();loadData();updateSyncDot();syncNow();}
+    if(profile){document.body.className=profile.age_group==='senior'?'mode-senior':profile.age_group==='child'?'mode-child':'';$('splash').classList.add('hidden');$('app').classList.remove('hidden');$('whoName').textContent=profile.name;$('whoMode').textContent=profile.age_group==='senior'?t('mode.eyang'):profile.age_group==='child'?t('mode.junior'):t('mode.pro');$('sosFab').classList.remove('hidden');buildNav();loadData();updateSyncDot();syncNow();}
     else{ $('splash').classList.add('hidden');showPicker(); }
   }else{
     setTimeout(()=>{$('splash').classList.add('hidden');$('auth').classList.remove('hidden')},900);
   }
   setInterval(syncNow,60000); // auto-sync tiap menit saat online
+  applyI18n();
 })();
 </script>
 </body>

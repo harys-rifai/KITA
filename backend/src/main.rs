@@ -62,6 +62,7 @@ async fn main() {
         .route("/api/config", get(list_config))
         .route("/api/notify_issue", get(list_notify))
         .route("/api/crud/:table", axum::routing::get(crud_list).post(crud_create).put(crud_update_all))
+        .route("/api/crud/:table/columns", get(crud_columns))
         .route("/api/crud/:table/:id", axum::routing::get(crud_get).put(crud_update_one).delete(crud_delete_one))
         .with_state(state);
 
@@ -277,6 +278,18 @@ async fn col_casts(pool: &sqlx::PgPool, qn: &str) -> std::collections::HashMap<S
         };
         (c, cast.to_string())
     }).collect()
+}
+
+async fn crud_columns(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
+    let parts: Vec<&str> = qn.split('.').collect();
+    let schema = parts.first().copied().unwrap_or("public");
+    let tname = parts.get(1).copied().unwrap_or(qn);
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
+    ).bind(schema).bind(tname).fetch_all(&s.pool).await.unwrap_or_default();
+    let cols: Vec<_> = rows.into_iter().filter(|(c,_)| c!="id").map(|(c,t)| serde_json::json!({"name":c,"type":t})).collect();
+    Json(serde_json::json!({"ok":true,"columns":cols}))
 }
 
 async fn crud_create(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {

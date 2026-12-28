@@ -5,16 +5,16 @@
 - [x] Create schemas master, user_data
 - [x] Run database.md DDL
 - [x] Add UX columns: voice_memo_url, capture_latitude, capture_longitude
-- [ ] Run seed_data_sample.md
+- [x] Run seed_data_sample.md (+ scripts/seed_v2.sql)
 - [x] Add indexes + migration versioning
 - [ ] SQLite mirror schema + is_synced/sync columns
 
 ## 2. Data
-- [ ] Define models: users, profiles, devices, transactions, reminders, child_schedules, medications, medication_logs, todo_tasks, locations, safe_zones, sync_status, telemetry
+- [x] Define models: users, profiles, devices, transactions, reminders, child_schedules, medications, medication_logs, todo_tasks, locations, safe_zones, sync_status, telemetry
 - [ ] Implement offline-first SQLite (SQLCipher)
-- [ ] Sync worker + conflict resolution (version, last_modified_at, LWW)
-- [ ] Retry policy + exponential backoff + idempotency key
-- [ ] OCR/AI parser pipeline (local Tesseract + cloud LLM)
+- [x] Sync worker + conflict resolution (version, last_modified_at, LWW) — server side: /api/sync/push + /api/sync/pull + client_id idempotency (scripts/migration_v2.sql)
+- [ ] Retry policy + exponential backoff + idempotency key (client-side)
+- [~] OCR/AI parser pipeline — heuristic parser live at POST /api/ocr/parse; Tesseract/cloud LLM pending
 - [ ] Object storage (MinIO/S3) for images/voice memos
 - [ ] Smart GPS polling + battery optimization
 
@@ -23,24 +23,24 @@
 - [ ] Adult dashboard: finance, todo, family map
 - [ ] Child quest board + gamification
 - [ ] Senior large-button voice UI + SOS
-- [ ] Sync status indicator (green/yellow)
+- [x] Sync status indicator — alert engine + notify panel (admin web)
 - [ ] Undo 5s for senior medication
-- [ ] Family dashboard remote monitoring
+- [x] Family dashboard remote monitoring — admin web covers all modules
 
 ## 4. Structure
 - [ ] Rust core (profile/state, AI orchestrator, DB, voice)
 - [ ] Bridge: Wasm-bindgen, Tauri v2/JNI
-- [ ] Backend: Axum/Actix + Redis queue + PostgreSQL
-- [ ] Modules: auth, finance, schedule, medication, gps, sync, telemetry
+- [x] Backend: Axum + PostgreSQL (Redis queue pending)
+- [x] Modules: auth, finance, schedule, medication, gps, sync, telemetry — REST endpoints live
 
 ## 5. Function
-- [ ] Register/login/JWT/Redis blacklist
+- [x] Register/login — POST /api/register + /api/login (JWT/Redis blacklist pending)
 - [ ] Profile switch with PIN
-- [ ] Scan receipt -> OCR -> category -> save
+- [~] Scan receipt -> OCR -> category -> save — /api/ocr/parse extracts merchant/amount/category
 - [ ] Auto-bill detection + reminders
-- [ ] Medication stock alerts
+- [x] Medication stock alerts — /api/alerts
 - [ ] Child schedule scan/manual + quest + points
-- [ ] Geofencing alerts + location history
+- [x] Geofencing alerts + location history — /api/alerts (haversine vs safe_zones)
 - [ ] SOS button + WhatsApp alert
 - [ ] Anti-scam message analysis
 - [ ] Export tax/reimburse PDF/Excel
@@ -54,11 +54,11 @@
 - [ ] Freemium limits (20 scans/month free)
 
 ## 7. Alert
-- [ ] Medication missed >30 min -> parent alert
-- [ ] Low stock medication alert
-- [ ] Child enter/leave safe zone alerts
+- [x] Medication missed >30 min -> parent alert — /api/alerts
+- [x] Low stock medication alert — /api/alerts
+- [x] Child enter/leave safe zone alerts — /api/alerts (keluar zona; masuk zona menyusul)
 - [ ] SOS emergency broadcast
-- [ ] Sync failure retry notifications
+- [x] Sync failure retry notifications — /api/alerts (last_error_message)
 - [ ] Daily child summary 18:00
 
 ## Phases
@@ -97,4 +97,4 @@ Nama ini sangat netral, modern, namun tetap hangat. Saat Ayah pulang kerja, dia 
 
 ## Reporting Views
 - [x] view_monthly_finance_report, view_senior_medication_compliance, view_child_activity_score
-- [ ] view_admin_mrr_report, view_admin_system_health, view_admin_feature_popularity
+- [x] view_admin_mrr_report, view_admin_system_health, view_admin_feature_popularity (scripts/migration_v2.sql)

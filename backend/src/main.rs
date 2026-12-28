@@ -253,13 +253,39 @@ async fn crud_get(axum::extract::Path((table,id)): axum::extract::Path<(String,S
     let row: Option<(serde_json::Value,)> = sqlx::query_as(&q).bind(id).fetch_optional(&s.pool).await.unwrap_or(None);
     Json(serde_json::json!(row.map(|r| r.0)))
 }
+async fn col_casts(pool: &sqlx::PgPool, qn: &str) -> std::collections::HashMap<String, String> {
+    let parts: Vec<&str> = qn.split('.').collect();
+    let schema = parts.first().copied().unwrap_or("public");
+    let table = parts.get(1).copied().unwrap_or(qn);
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2"
+    ).bind(schema).bind(table).fetch_all(pool).await.unwrap_or_default();
+    rows.into_iter().map(|(c, t)| {
+        let cast = match t.as_str() {
+            "smallint" | "integer" | "bigint" => "::bigint",
+            "numeric" => "::numeric",
+            "real" | "double precision" => "::double precision",
+            "boolean" => "::boolean",
+            "timestamp without time zone" => "::timestamp",
+            "timestamp with time zone" => "::timestamptz",
+            "date" => "::date",
+            "time without time zone" => "::time",
+            "time with time zone" => "::timetz",
+            "uuid" => "::uuid",
+            "json" | "jsonb" => "::jsonb",
+            _ => "",
+        };
+        (c, cast.to_string())
+    }).collect()
+}
+
 async fn crud_create(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
     let obj = body.as_object().cloned().unwrap_or_default();
     if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
     let cols: Vec<&String> = obj.keys().collect();
-    let placeholders: Vec<String> = (1..=cols.len()).map(|i| format!("${}", i)).collect();
-    // simpler: just insert and return ok
+    let casts = col_casts(&s.pool, qn).await;
+    let placeholders: Vec<String> = cols.iter().enumerate().map(|(i,c)| format!("${}{}", i+1, casts.get(*c).map(|s|s.as_str()).unwrap_or(""))).collect();
     let q = format!("INSERT INTO {} ({}) VALUES ({})", qn, cols.iter().map(|c| format!("\"{}\"", c)).collect::<Vec<_>>().join(","), placeholders.join(","));
     let mut query = sqlx::query(&q);
     for c in &cols {
@@ -277,7 +303,8 @@ async fn crud_update_one(axum::extract::Path((table,id)): axum::extract::Path<(S
     let obj = body.as_object().cloned().unwrap_or_default();
     if obj.is_empty() { return Json(serde_json::json!({"ok":false,"error":"empty body"})); }
     let cols: Vec<&String> = obj.keys().collect();
-    let sets: Vec<String> = cols.iter().enumerate().map(|(i,c)| format!("\"{}\"=${}", c, i+1)).collect();
+    let casts = col_casts(&s.pool, qn).await;
+    let sets: Vec<String> = cols.iter().enumerate().map(|(i,c)| format!("\"{}\"=${}{}", c, i+1, casts.get(*c).map(|s|s.as_str()).unwrap_or(""))).collect();
     let q = format!("UPDATE {} SET {} WHERE id::text=${}", qn, sets.join(","), cols.len()+1);
     let mut query = sqlx::query(&q);
     for c in &cols {
@@ -558,8 +585,8 @@ fn urlencoding(s:&str)->String{ s.chars().map(|c| if c.is_ascii_alphanumeric()||
 
 // POST /api/scam/check — deteksi pesan penipuan (feature.md anti-scam)
 async fn scam_check(axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
-    let text = body.get("text").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
-    let keywords = ["undian","menang","hadiah","transfer dulu","klik link","rekening panitia","biaya admin","dana darurat","rekening tujuan","kamu terpilih","promo spesial","jurus","spoof"]; 
+    let text = body.get("text").or_else(|| body.get("message")).and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+    let keywords = ["undian","menang","hadiah","transfer dulu","klik link","rekening panitia","biaya admin","dana darurat","rekening tujuan","kamu terpilih","promo spesial","jurus","spoof","menangkan","otp","verifikasi akun","rekening tujuan"];
     let hits: Vec<&str> = keywords.iter().cloned().filter(|k| text.contains(k)).collect();
     let score = (hits.len()*25).min(100);
     let verdict = if score>=75 {"hampir pasti penipuan"} else if score>=50 {"sangat mencurigakan"} else if score>=25 {"perlu diwaspadai"} else {"tidak terdeteksi sebagai penipuan"};
@@ -569,16 +596,35 @@ async fn scam_check(axum::extract::Json(body): axum::extract::Json<serde_json::V
 // GET /api/bills/detect?user_id=N — deteksi tagihan berulang (feature.md auto-bill)
 async fn bills_detect(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let rows = sqlx::query!(
-        "SELECT merchant_name, amount, COUNT(*) AS occurrences, MIN(transaction_date) AS first_seen, MAX(transaction_date) AS last_seen \
-         FROM user_data.transactions WHERE user_id=$1 AND transaction_type IN ('bill','expense') AND merchant_name IS NOT NULL \
-         GROUP BY merchant_name, amount HAVING COUNT(*)>=2 ORDER BY occurrences DESC", uid)
+    // Tagihan tetap: merchant dengan >1 transaksi, plus semua transaksi bertipe 'bill'
+    let recurring = sqlx::query!(
+        "SELECT merchant_name, AVG(amount) AS avg_amount, COUNT(*) AS occurrences, MIN(transaction_date) AS first_seen, MAX(transaction_date) AS last_seen \
+         FROM user_data.transactions WHERE user_id=$1 AND transaction_type IN ('bill','expense','subscription') AND merchant_name IS NOT NULL \
+         GROUP BY merchant_name HAVING COUNT(*)>=2 ORDER BY occurrences DESC", uid)
         .fetch_all(&s.pool).await.unwrap_or_default();
-    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({
-        "merchant":r.merchant_name,"amount":bd(Some(r.amount)),"occurrences":r.occurrences.unwrap_or(0),
+    let bills = sqlx::query!(
+        "SELECT DISTINCT ON (merchant_name) merchant_name, amount, transaction_date \
+         FROM user_data.transactions WHERE user_id=$1 AND transaction_type='bill' AND merchant_name IS NOT NULL \
+         ORDER BY merchant_name, transaction_date DESC", uid)
+        .fetch_all(&s.pool).await.unwrap_or_default();
+    let mut v: Vec<serde_json::Value> = recurring.iter().map(|r| serde_json::json!({
+        "merchant":r.merchant_name,"amount":bd(r.avg_amount),"occurrences":r.occurrences.unwrap_or(0),
         "first":r.first_seen.map(|d|d.to_string()).unwrap_or_default(),"last":r.last_seen.map(|d|d.to_string()).unwrap_or_default(),
-        "suggest_reminder": r.occurrences.unwrap_or(0)>=2
+        "suggest_reminder": true, "kind":"recurring"
     })).collect();
+    let known: std::collections::HashSet<String> = recurring.iter().filter_map(|r| r.merchant_name.clone()).collect();
+    for b in bills {
+        if let Some(m)=&b.merchant_name {
+            if known.contains(m) { continue; }
+            let days = (chrono::Utc::now().date_naive() - b.transaction_date.date()).num_days();
+            v.push(serde_json::json!({
+                "merchant":m,"amount":bd(Some(b.amount)),"occurrences":1,
+                "first":b.transaction_date.to_string(),
+                "last":b.transaction_date.to_string(),
+                "suggest_reminder": days>=25, "kind":"bill", "days_since":days
+            }));
+        }
+    }
     Json(serde_json::json!(v))
 }
 
@@ -622,7 +668,7 @@ async fn child_summary(axum::extract::State(s): axum::extract::State<Arc<AppStat
 // GET /api/usage?user_id=N — freemium limit: 20 scan/bulan (plan.md §6)
 async fn usage(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>) -> Json<serde_json::Value> {
     let uid: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let scans: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM user_data.transactions WHERE user_id=$1 AND transaction_date >= date_trunc('month',NOW())", uid).fetch_one(&s.pool).await.unwrap_or(Some(0)).unwrap_or(0);
+    let scans: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM user_data.transactions WHERE user_id=$1 AND (raw_ocr_text IS NOT NULL OR image_url IS NOT NULL) AND transaction_date >= date_trunc('month',NOW())", uid).fetch_one(&s.pool).await.unwrap_or(Some(0)).unwrap_or(0);
     Json(serde_json::json!({"scans_this_month":scans,"limit":20,"remaining":(20-scans).max(0),"plan":"freemium"}))
 }
 

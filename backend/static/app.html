@@ -240,7 +240,7 @@ async function showPicker(){
   }).join('')||'<p class="sub">Belum ada profil. Daftar dulu untuk membuat profil.</p>';
 }
 function pickProfile(id,name,group,hasPin){
-  pendingPinProfile={id,name,group};
+  pendingPinProfile={id,name,age_group:group};
   if(hasPin){$('pinModal').classList.remove('hidden');setTimeout(()=>$('pinInput').focus(),50);}
   else enterApp({id,name,age_group:group});
 }

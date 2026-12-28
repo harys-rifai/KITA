@@ -286,7 +286,7 @@ async fn col_casts(pool: &sqlx::PgPool, qn: &str) -> std::collections::HashMap<S
     ).bind(schema).bind(table).fetch_all(pool).await.unwrap_or_default();
     rows.into_iter().map(|(c, t)| {
         let cast = match t.as_str() {
-            "smallint" | "integer" | "bigint" => "::bigint",
+            "smallint" | "integer" | "bigint" => "::numeric", // numeric->int assignment cast me-round, bukan error
             "numeric" => "::numeric",
             "real" | "double precision" => "::double precision",
             "boolean" => "::boolean",
@@ -308,10 +308,12 @@ async fn crud_columns(axum::extract::Path(table): axum::extract::Path<String>, a
     let parts: Vec<&str> = qn.split('.').collect();
     let schema = parts.first().copied().unwrap_or("public");
     let tname = parts.get(1).copied().unwrap_or(qn);
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
+    let rows: Vec<(String, String, String, Option<i32>)> = sqlx::query_as(
+        "SELECT column_name, data_type, is_nullable, character_maximum_length FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
     ).bind(schema).bind(tname).fetch_all(&s.pool).await.unwrap_or_default();
-    let cols: Vec<_> = rows.into_iter().filter(|(c,_)| c!="id").map(|(c,t)| serde_json::json!({"name":c,"type":t})).collect();
+    let cols: Vec<_> = rows.into_iter().filter(|(c,_,_,_)| c!="id").map(|(c,t,n,l)| serde_json::json!({
+        "name":c,"type":t,"required":n=="NO","max_length":l
+    })).collect();
     Json(serde_json::json!({"ok":true,"columns":cols}))
 }
 
@@ -400,18 +402,18 @@ fn sync_table(t: &str) -> Option<(&'static str, &'static [(&'static str, &'stati
             ("due_date",TS),("is_completed",BOOL),("reminder_at",TS),
         ])),
         "child_schedules" => Some(("user_data.child_schedules", &[
-            ("profile_id",INT),("day_of_week",""),("start_time",""),("end_time",""),("activity_name",""),
+            ("profile_id",INT),("day_of_week",""),("start_time","time"),("end_time","time"),("activity_name",""),
             ("activity_type",""),("notes",""),("is_completed",BOOL),
         ])),
         "reminders" => Some(("user_data.reminders", &[
-            ("profile_id",INT),("title",""),("reminder_time",TS),("repeat_days",""),("is_active",BOOL),
+            ("profile_id",INT),("title",""),("reminder_time","time"),("repeat_days",""),("is_active",BOOL),
         ])),
         "user_locations" => Some(("user_data.user_locations", &[
-            ("profile_id",INT),("latitude",DBL),("longitude",DBL),("battery_level",INT),("accuracy",DBL),("captured_at",TS),
+            ("profile_id",INT),("latitude",DBL),("longitude",DBL),("battery_level",DBL),("accuracy",DBL),("captured_at",TS),
         ])),
         "app_telemetry" => Some(("user_data.app_telemetry", &[
             ("user_id",INT),("profile_id",INT),("device_id",INT),("event_name",""),("event_category",""),
-            ("duration_seconds",INT),("battery_level_at_event",INT),("network_status",""),("event_time",TS),
+            ("duration_seconds",DBL),("battery_level_at_event",DBL),("network_status",""),("event_time",TS),
         ])),
         _ => None,
     }

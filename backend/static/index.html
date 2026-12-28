@@ -509,6 +509,7 @@ let pageState = {};
 let modalTable = null;
 let modalId = null;
 let modalTypes = {};
+let modalMeta = {};
 const PAGE = 25;
 
 /* ================= I18N (ID / EN) ================= */
@@ -538,7 +539,7 @@ id:{
  'pg.backend_versions.t':'Versi Backend','pg.backend_versions.s':'Riwayat rilis backend','pg.backend_versions.add':'Tambah Versi',
  'edit':'Edit','add':'Tambah','save':'Simpan','cancel':'Batal','del':'Hapus','actions':'Aksi',
  'empty':'Belum ada data','saved':'Data berhasil disimpan','deleted':'Data berhasil dihapus',
- 'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?',
+ 'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?','required':'Field bertanda * wajib diisi',
  'notif':'Notifikasi & Alerts','noNotif':'Tidak ada notifikasi','notifDef':'Notifikasi',
  'loginFail':'Login gagal','serverDown':'Server tidak tersedia. Jalankan backend.',
  'theme':'Ganti tema','menu':'Menu','logout':'Keluar','bell':'Notifikasi','lang':'Bahasa',
@@ -579,7 +580,7 @@ en:{
  'pg.backend_versions.t':'Backend Versions','pg.backend_versions.s':'Backend release history','pg.backend_versions.add':'Add Version',
  'edit':'Edit','add':'Add','save':'Save','cancel':'Cancel','del':'Delete','actions':'Actions',
  'empty':'No data yet','saved':'Data saved successfully','deleted':'Data deleted successfully',
- 'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?',
+ 'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?','required':'Fields marked * are required',
  'notif':'Notifications & Alerts','noNotif':'No notifications','notifDef':'Notification',
  'loginFail':'Login failed','serverDown':'Server unavailable. Start the backend.',
  'theme':'Toggle theme','menu':'Menu','logout':'Logout','bell':'Notifications','lang':'Language',
@@ -738,7 +739,8 @@ function fieldType(c, ctype, sampleVal, isObj, dvals){
   if (isObj || /json/.test(ctype)) return 'long';
   if (ctype === 'text' || /description|notes|message|content|body|address|config_value|features|raw_ocr_text/i.test(c)) return 'long';
   if (ctype === 'boolean' || isBoolish(c, sampleVal)) return 'bool';
-  if (/int|numeric|decimal|real|double/.test(ctype)) return 'num';
+  if (/^(smallint|integer|bigint)$/.test(ctype)) return 'int';
+  if (/numeric|decimal|real|double/.test(ctype)) return 'num';
   if (ctype === 'date') return 'date';
   if (/^time/.test(ctype)) return 'time';
   if (/^timestamp/.test(ctype)) return 'dt';
@@ -875,7 +877,7 @@ async function delRow(table, id) {
 }
 
 async function openModal(table, rowOrId) {
-  modalTable = table; modalTypes = {};
+  modalTable = table; modalTypes = {}; modalMeta = {};
   // Baris dikirim sebagai id -> ambil data terbaru dari server
   let row = (rowOrId && typeof rowOrId === 'object') ? rowOrId : null;
   if (rowOrId !== null && rowOrId !== undefined && typeof rowOrId !== 'object') {
@@ -902,35 +904,39 @@ async function openModal(table, rowOrId) {
   });
   let body = '<form id="modalForm"><div class="form-grid">';
   cols.forEach(c => {
-    const ctype = colsMeta ? ((colsMeta.find(x => x.name === c) || {}).type || '') : '';
+    const cmeta = colsMeta ? (colsMeta.find(x => x.name === c) || {}) : {};
+    const ctype = cmeta.type || '';
     modalTypes[c] = ctype;
+    modalMeta[c] = { req: !!cmeta.required, max: cmeta.max_length || 0 };
     let val = row ? row[c] : '';
     const isObj = val !== null && typeof val === 'object';
     if (isObj) val = JSON.stringify(val);
     if (val === null || val === undefined) val = '';
     const ft = fieldType(c, ctype, sample[c], isObj, distinct[c]);
-    const lbl = '<div class="form-group"><label>'+c.replace(/_/g,' ')+'</label>';
+    const m = modalMeta[c] || {};
+    const attrs = (m.req ? ' required' : '') + (m.max ? ' maxlength="'+m.max+'"' : '');
+    const lbl = '<div class="form-group"><label>'+c.replace(/_/g,' ')+(m.req?' <b style="color:var(--bad)">*</b>':'')+'</label>';
     if (ft === 'bool') {
       const cur = String(val).toLowerCase();
-      body += lbl+'<select name="'+c+'"><option value="true"'+(cur==='true'||cur==='1'||cur==='yes'?' selected':'')+'>'+t('trueActive')+'</option><option value="false"'+(cur==='false'||cur==='0'||cur==='no'||cur===''?' selected':'')+'>'+t('falseInactive')+'</option></select></div>';
+      body += lbl+'<select name="'+c+'"'+attrs+'><option value="true"'+(cur==='true'||cur==='1'||cur==='yes'?' selected':'')+'>'+t('trueActive')+'</option><option value="false"'+(cur==='false'||cur==='0'||cur==='no'||cur===''?' selected':'')+'>'+t('falseInactive')+'</option></select></div>';
     } else if (ft === 'select') {
       // datalist: saran nilai existing tapi tetap bisa ketik nilai baru
       const opts = distinct[c].slice();
       if (val !== '' && !opts.includes(String(val))) opts.unshift(String(val));
-      body += lbl+'<input name="'+c+'" list="dl_'+c+'" value="'+escAttr(val)+'"><datalist id="dl_'+c+'">'+opts.map(o => '<option value="'+escAttr(o)+'"></option>').join('')+'</datalist></div>';
-    } else if (ft === 'num') {
-      body += lbl+'<input name="'+c+'" type="number" step="any" value="'+escAttr(val)+'"></div>';
+      body += lbl+'<input name="'+c+'" list="dl_'+c+'" value="'+escAttr(val)+'"'+attrs+'><datalist id="dl_'+c+'">'+opts.map(o => '<option value="'+escAttr(o)+'"></option>').join('')+'</datalist></div>';
+    } else if (ft === 'int' || ft === 'num') {
+      body += lbl+'<input name="'+c+'" type="number" step="'+(ft==='int'?'1':'any')+'" value="'+escAttr(val)+'"'+attrs+'></div>';
     } else if (ft === 'date') {
-      body += lbl+'<input name="'+c+'" type="date" value="'+escAttr(String(val).slice(0,10))+'"></div>';
+      body += lbl+'<input name="'+c+'" type="date" value="'+escAttr(String(val).slice(0,10))+'"'+attrs+'></div>';
     } else if (ft === 'time') {
-      body += lbl+'<input name="'+c+'" type="time" value="'+escAttr(String(val).slice(0,5))+'"></div>';
+      body += lbl+'<input name="'+c+'" type="time" value="'+escAttr(String(val).slice(0,5))+'"'+attrs+'></div>';
     } else if (ft === 'dt') {
-      body += lbl+'<input name="'+c+'" type="datetime-local" value="'+escAttr(String(val).replace(' ','T').slice(0,16))+'"></div>';
+      body += lbl+'<input name="'+c+'" type="datetime-local" value="'+escAttr(String(val).replace(' ','T').slice(0,16))+'"'+attrs+'></div>';
     } else if (ft === 'long') {
-      body += lbl+'<textarea name="'+c+'" rows="3">'+String(val).replace(/</g,'&lt;')+'</textarea></div>';
+      body += lbl+'<textarea name="'+c+'" rows="3"'+attrs+'>'+String(val).replace(/</g,'&lt;')+'</textarea></div>';
     } else {
       const itype = ft === 'email' ? 'email' : ft === 'url' ? 'url' : 'text';
-      body += lbl+'<input name="'+c+'" type="'+itype+'" value="'+escAttr(val)+'"></div>';
+      body += lbl+'<input name="'+c+'" type="'+itype+'" value="'+escAttr(val)+'"'+attrs+'></div>';
     }
   });
   body += '</div></form>';
@@ -944,17 +950,23 @@ function closeModal() {
 async function saveModal() {
   const form = document.getElementById('modalForm');
   const data = {};
+  let missing = null;
   new FormData(form).forEach((v, k) => {
     const ct = modalTypes[k] || '';
-    const isNum = /int|numeric|decimal|real|double/.test(ct);
+    const m = modalMeta[k] || {};
+    if (m.req && String(v).trim() === '') { missing = k; return; }
+    const isInt = /^(smallint|integer|bigint)$/.test(ct);
+    const isNum = isInt || /numeric|decimal|real|double/.test(ct);
     const isJson = /json/.test(ct);
     const isTyped = isNum || isJson || ct === 'boolean' || /^(date|time|timestamp)/.test(ct);
     if (v === '') { data[k] = isTyped ? null : ''; return; }
     if (ct === 'boolean' || (!ct && isBoolish(k) && (v === 'true' || v === 'false'))) { data[k] = (v === 'true'); return; }
     if (isJson) { try { data[k] = JSON.parse(v); } catch(e) { data[k] = JSON.stringify(v); } return; }
+    if (isInt) { const n = Number(v); data[k] = isNaN(n) ? v : Math.round(n); return; }
     if (isNum && !isNaN(Number(v))) { data[k] = Number(v); return; }
     data[k] = v;
   });
+  if (missing) { toast(t('required'), true); return; }
   const method = modalId ? 'PUT' : 'POST';
   const path = '/api/crud/' + modalTable + (modalId ? '/' + modalId : '');
   const res = await api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });

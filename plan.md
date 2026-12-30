@@ -61,6 +61,14 @@
 - [x] Sync failure retry notifications — /api/alerts (last_error_message)
 - [ ] Daily child summary 18:00
 
+## 8. Registrasi keluarga & audit UI (2026-12-30)
+- [x] Akun baru langsung dapat dipakai dengan subscription `trial` (bukan paid-active)
+- [x] Opsi template enam profil: Ayah, Ibu, dua anak laki-laki, Kakek, Nenek
+- [x] Transaksional: akun, riwayat register, dan profil dibuat utuh atau dibatalkan
+- [x] Preview ikon responsif dan pilihan profil utama Ayah/Ibu pada web user dan `/app`
+- [ ] Validasi end-to-end dengan PostgreSQL dan browser
+- Rincian audit dan prioritas lanjutan: [plan_pengembangan.md](./plan_pengembangan.md)
+
 ## Phases
 - [ ] Phase 1: MVP Wasm (months 1-2)
 - [ ] Phase 2: Senior/Child voice (months 3-4)

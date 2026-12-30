@@ -23,7 +23,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 /* ============ AUTH ============ */
 #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
   background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 55%,#db2777 100%)}
-.auth-card{background:rgba(255,255,255,.97);border-radius:20px;padding:36px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.auth-card{background:rgba(255,255,255,.97);border-radius:20px;padding:36px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .auth-card h1{font-size:26px;font-weight:800;background:linear-gradient(90deg,var(--brand),#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
 .auth-card .sub{color:var(--mut);font-size:13px;margin:4px 0 20px}
 .tabs{display:flex;background:#f1f5f9;border-radius:10px;padding:4px;margin-bottom:16px}
@@ -37,6 +37,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 .btn.sm{padding:7px 12px;font-size:12.5px;width:auto;border-radius:8px}
 .btn.danger{background:var(--bad)}
 .auth-err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+.family-setup{padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8fafc;margin:4px 0 16px}
+.family-choice{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:700;line-height:1.45}
+.family-choice input{width:18px;height:18px;margin-top:1px;accent-color:var(--brand);flex:0 0 auto}
+.family-setup .hint{font-size:12px;color:var(--mut);margin:5px 0 12px 28px}
+.family-role{margin:0 0 12px 28px}
+.family-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.family-member{display:flex;align-items:center;gap:7px;min-width:0;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px;font-size:11px;font-weight:600}
+.family-member .member-icon{font-size:18px}
+@media(max-width:480px){.auth-card{padding:24px 18px}.family-roster{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .forgot{display:block;margin:12px auto 0;background:none;border:none;color:var(--brand);font-size:13px;font-weight:600;text-decoration:underline}
 .lang-btn{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);color:#fff;padding:6px 14px;border-radius:20px;font-weight:700;font-size:12px}
 
@@ -194,6 +203,20 @@ tr:hover td{background:#fafbff}
     <div class="field"><label data-i18n="auth.pass">Password</label><input id="aPass" type="password" data-i18n-ph="auth.passPh" placeholder="Minimal 4 karakter"></div>
     <div class="field hidden" id="regPhoneWrap"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="0812xxxx"></div>
     <div id="regExtra" class="hidden">
+      <div class="field"><label data-i18n="reg.profileName">Nama profil utama</label><input id="regProfileName" maxlength="100" placeholder="Contoh: Ayah"></div>
+      <div class="family-setup">
+        <label class="family-choice"><input id="familyTemplate" type="checkbox" checked onchange="toggleFamilySetup()"><span data-i18n="reg.familyTemplate">Siapkan profil keluarga (6 anggota)</span></label>
+        <p class="hint" data-i18n="reg.familyHint">Akun langsung aktif dalam masa trial. Anggota keluarga memakai profil di satu akun.</p>
+        <div id="familyRoleWrap" class="family-role field"><label data-i18n="reg.primaryRole">Profil utama saya</label><select id="familyRole"><option value="father" data-i18n="reg.father">Ayah</option><option value="mother" data-i18n="reg.mother">Ibu</option></select></div>
+        <div id="familyRoster" class="family-roster">
+          <div class="family-member"><span class="member-icon">👨</span><span data-i18n="reg.father">Ayah</span></div>
+          <div class="family-member"><span class="member-icon">👩</span><span data-i18n="reg.mother">Ibu</span></div>
+          <div class="family-member"><span class="member-icon">👦</span><span data-i18n="reg.son1">Anak laki-laki 1</span></div>
+          <div class="family-member"><span class="member-icon">👦</span><span data-i18n="reg.son2">Anak laki-laki 2</span></div>
+          <div class="family-member"><span class="member-icon">👴</span><span data-i18n="reg.grandpa">Kakek</span></div>
+          <div class="family-member"><span class="member-icon">👵</span><span data-i18n="reg.grandma">Nenek</span></div>
+        </div>
+      </div>
       <div class="grid c2">
         <div class="field"><label data-i18n="bio.birth">Tanggal lahir</label><input id="aBirth" type="date"></div>
         <div class="field"><label data-i18n="bio.gender">Jenis kelamin</label><select id="aGender"><option value="">—</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
@@ -267,6 +290,7 @@ id:{
  'app.tagline':'Satu aplikasi, jaga semua','app.switch':'Ganti','auth.logout':'Keluar',
  'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.email':'Email','auth.pass':'Password','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
+ 'reg.profileName':'Nama profil utama','reg.familyTemplate':'Siapkan profil keluarga (6 anggota)','reg.familyHint':'Akun langsung aktif dalam masa trial. Anggota keluarga memakai profil di satu akun.','reg.primaryRole':'Profil utama saya','reg.father':'Ayah','reg.mother':'Ibu','reg.son1':'Anak laki-laki 1','reg.son2':'Anak laki-laki 2','reg.grandpa':'Kakek','reg.grandma':'Nenek',
  'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar','picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
  'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan',
@@ -332,6 +356,7 @@ en:{
  'app.tagline':'One app, protects everyone','app.switch':'Switch','auth.logout':'Sign out',
  'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.email':'Email','auth.pass':'Password','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
+ 'reg.profileName':'Main profile name','reg.familyTemplate':'Set up family profiles (6 members)','reg.familyHint':'Your account is ready to use on trial. Family members share profiles in one account.','reg.primaryRole':'My main profile','reg.father':'Father','reg.mother':'Mother','reg.son1':'Son 1','reg.son2':'Son 2','reg.grandpa':'Grandfather','reg.grandma':'Grandmother',
  'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out','picker.empty':'No profiles yet. Register first to create one.',
  'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved',
@@ -443,6 +468,7 @@ window.addEventListener('offline',updateSyncDot);
 
 /* ================= AUTH & PROFILE ================= */
 let authMode='login';
+function toggleFamilySetup(){const enabled=$('familyTemplate').checked;$('familyRoleWrap').classList.toggle('hidden',!enabled);$('familyRoster').classList.toggle('hidden',!enabled)}
 function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');$('regExtra').classList.toggle('hidden',m!=='reg');}
 async function doAuth(){
   $('authErr').textContent='';
@@ -450,7 +476,8 @@ async function doAuth(){
   if(!email||!pass){$('authErr').textContent=t('auth.errFill');return}
   if(authMode==='reg'&&pass.length<4){$('authErr').textContent=t('auth.errShort');return}
   if(authMode==='reg'){
-    const r=await post('/api/register',{email,password:pass,phone,
+    const r=await post('/api/register',{email,password:pass,phone,profile_name:$('regProfileName').value.trim(),
+      family_template:$('familyTemplate').checked,primary_role:$('familyRole').value,
       birth_date:$('aBirth').value||null,gender:$('aGender').value||null,occupation:$('aJob').value||null,
       religion:$('aReligion').value||null,address:$('aAddr').value||null,emergency_contact:$('aEmerg').value||null});
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}

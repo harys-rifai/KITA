@@ -87,6 +87,16 @@ fi
 # 5. Seed demo data only if tables are empty
 SEED_CHECK=$("$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -t -A -c "SELECT count(*) FROM master.users;" 2>/dev/null | tr -d ' ')
 if [ "$SEED_CHECK" = "0" ] || [ -z "$SEED_CHECK" ]; then
+    echo "Seeding base demo users..."
+    # Insert base demo users if they don't exist (needed by seed_v2.sql)
+    "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -c "
+        INSERT INTO master.users (id, email, phone, password_hash, subscription_status, parent_verified)
+        SELECT 41, 'h4rysrifai@gmail.com', '081234567890', '\$2b\$10\$dummy_hash_for_demo', 'active', true
+        WHERE NOT EXISTS (SELECT 1 FROM master.users WHERE id=41);
+        INSERT INTO master.users (id, email, phone, password_hash, subscription_status, parent_verified)
+        SELECT 42, 'admin@kita.app', NULL, '\$2b\$10\$dummy_hash_for_demo', 'active', true
+        WHERE NOT EXISTS (SELECT 1 FROM master.users WHERE id=42);
+    " >/dev/null 2>&1 || true
     echo "Seeding seed_v2.sql (first time)..."
     "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/seed_v2.sql" >/dev/null 2>&1 || true
 else

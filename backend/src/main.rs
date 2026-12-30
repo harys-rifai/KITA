@@ -479,7 +479,38 @@ async fn crud_update_all(axum::extract::Path(_table): axum::extract::Path<String
 
 // ===================== FEATURE ENDPOINTS =====================
 
-// POST /api/register — alur_apps.md: registrasi akun baru (bcrypt hash)
+fn registration_profiles(
+    profile_name: String,
+    age_group: &str,
+    family_template: bool,
+    primary_role: &str,
+) -> Result<Vec<(String, String)>, &'static str> {
+    if !family_template {
+        return Ok(vec![(profile_name, age_group.to_string())]);
+    }
+
+    let other_parent = match primary_role {
+        "father" => "Ibu",
+        "mother" => "Ayah",
+        _ => return Err("peran profil utama harus Ayah atau Ibu"),
+    };
+    let primary_name = if profile_name.is_empty() {
+        if primary_role == "father" { "Ayah" } else { "Ibu" }.to_string()
+    } else {
+        profile_name
+    };
+
+    Ok(vec![
+        (primary_name, "adult".to_string()),
+        (other_parent.to_string(), "adult".to_string()),
+        ("Anak laki-laki 1".to_string(), "child".to_string()),
+        ("Anak laki-laki 2".to_string(), "child".to_string()),
+        ("Kakek".to_string(), "senior".to_string()),
+        ("Nenek".to_string(), "senior".to_string()),
+    ])
+}
+
+// POST /api/register — create an immediately usable trial account and its initial profiles.
 async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim();
     let username = body.get("username").and_then(|v| v.as_str()).unwrap_or("").trim();
@@ -487,31 +518,109 @@ async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, 
     if (email.is_empty() && username.is_empty()) || pass.len() < 4 { return Json(serde_json::json!({"ok":false,"error":"email atau username wajib, password min 4 chars"})); }
     let exists = sqlx::query!("SELECT id FROM master.users WHERE email=$1 OR username=$2", email, username).fetch_optional(&s.pool).await.unwrap();
     if exists.is_some() { return Json(serde_json::json!({"ok":false,"error":"email/username sudah terdaftar"})); }
-    let hash = bcrypt::hash(pass, 10).unwrap_or_default();
-    let phone = body.get("phone").and_then(|v| v.as_str());
-    let uname: Option<&str> = if username.is_empty() { None } else { Some(username) };
-    let em: Option<&str> = if email.is_empty() { None } else { Some(email) };
-    // biodata opsional
+    let hash = match bcrypt::hash(pass, 10) {
+        Ok(hash) => hash,
+        Err(e) => return Json(serde_json::json!({"ok":false,"error":format!("gagal mengamankan password: {e}")})),
+    };
+    let phone = body.get("phone").and_then(|v| v.as_str()).map(str::to_string);
+    let uname = if username.is_empty() { None } else { Some(username.to_string()) };
+    let em = if email.is_empty() { None } else { Some(email.to_string()) };
     let strf = |k:&str| body.get(k).and_then(|v| v.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
     let bd = strf("birth_date").and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
     let gender = strf("gender"); let occupation = strf("occupation"); let religion = strf("religion");
     let address = strf("address"); let emergency = strf("emergency_contact");
-    let row = sqlx::query!("INSERT INTO master.users (email, username, phone, password_hash, subscription_status, birth_date, gender, occupation, religion, address, emergency_contact) VALUES ($1,$2,$3,$4,'trial',$5::date,$6,$7,$8,$9,$10) RETURNING id",
-        em, uname, phone, hash, bd, gender, occupation, religion, address, emergency)
-        .fetch_one(&s.pool).await;
-    match row {
-        Ok(r) => {
-            // log the registration as a login event
-            let _ = sqlx::query!("INSERT INTO master.login_history (user_id, ip_address, connection_type, status) VALUES ($1,'0.0.0.0','Register','success')", r.id).execute(&s.pool).await;
-            // auto-buat profil default supaya user langsung bisa masuk (bisa dioverride via body)
-            let pname = body.get("profile_name").and_then(|v| v.as_str()).map(|x| x.trim().to_string())
-                .filter(|x| !x.is_empty())
-                .unwrap_or_else(|| email.split('@').next().filter(|x|!x.is_empty()).or(Some(username)).unwrap_or("User").to_string());
-            let agroup = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("adult");
-            let _ = sqlx::query!("INSERT INTO master.user_profiles (user_id, profile_name, age_group) VALUES ($1,$2,$3)", r.id, pname, agroup).execute(&s.pool).await;
-            Json(serde_json::json!({"ok":true,"id":r.id,"token":"demo"}))
+    let family_template = body.get("family_template").and_then(|v| v.as_bool()).unwrap_or(false);
+    let primary_role = body.get("primary_role").and_then(|v| v.as_str()).unwrap_or("father").trim().to_ascii_lowercase();
+    if family_template && primary_role != "father" && primary_role != "mother" {
+        return Json(serde_json::json!({"ok":false,"error":"peran profil utama harus Ayah atau Ibu"}));
+    }
+    let default_name = email.split('@').next().filter(|x| !x.is_empty())
+        .or_else(|| if username.is_empty() { None } else { Some(username) })
+        .unwrap_or("User");
+    let profile_name = strf("profile_name").unwrap_or_else(|| {
+        if family_template {
+            if primary_role == "mother" { "Ibu" } else { "Ayah" }.to_string()
+        } else {
+            default_name.to_string()
         }
-        Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    });
+    if profile_name.chars().count() > 100 {
+        return Json(serde_json::json!({"ok":false,"error":"nama profil maksimal 100 karakter"}));
+    }
+    let age_group = body.get("age_group").and_then(|v| v.as_str()).unwrap_or("adult");
+    let profiles = match registration_profiles(profile_name, age_group, family_template, &primary_role) {
+        Ok(profiles) => profiles,
+        Err(error) => return Json(serde_json::json!({"ok":false,"error":error})),
+    };
+
+    let mut tx = match s.pool.begin().await {
+        Ok(tx) => tx,
+        Err(e) => return Json(serde_json::json!({"ok":false,"error":format!("gagal memulai registrasi: {e}")})),
+    };
+    let user_id = match sqlx::query_scalar::<_, i32>(
+        "INSERT INTO master.users (email, username, phone, password_hash, subscription_status, birth_date, gender, occupation, religion, address, emergency_contact) VALUES ($1,$2,$3,$4,'trial',$5::date,$6,$7,$8,$9,$10) RETURNING id"
+    )
+        .bind(em).bind(uname).bind(phone).bind(hash).bind(bd).bind(gender).bind(occupation)
+        .bind(religion).bind(address).bind(emergency)
+        .fetch_one(&mut *tx).await
+    {
+        Ok(id) => id,
+        Err(e) => return Json(serde_json::json!({"ok":false,"error":format!("gagal membuat akun: {e}")})),
+    };
+    if let Err(e) = sqlx::query(
+        "INSERT INTO master.login_history (user_id, ip_address, connection_type, status) VALUES ($1,'0.0.0.0','Register','success')"
+    ).bind(user_id).execute(&mut *tx).await {
+        return Json(serde_json::json!({"ok":false,"error":format!("gagal mencatat registrasi: {e}")}));
+    }
+    for (name, group) in &profiles {
+        if let Err(e) = sqlx::query(
+            "INSERT INTO master.user_profiles (user_id, profile_name, age_group) VALUES ($1,$2,$3)"
+        ).bind(user_id).bind(name).bind(group).execute(&mut *tx).await {
+            return Json(serde_json::json!({"ok":false,"error":format!("gagal membuat profil keluarga: {e}")}));
+        }
+    }
+    if let Err(e) = tx.commit().await {
+        return Json(serde_json::json!({"ok":false,"error":format!("gagal menyelesaikan registrasi: {e}")}));
+    }
+    Json(serde_json::json!({
+        "ok":true,"id":user_id,"token":"demo","status":"trial",
+        "family_template":family_template,"profile_count":profiles.len()
+    }))
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::registration_profiles;
+
+    #[test]
+    fn family_template_creates_all_six_roles_and_supports_either_parent() {
+        let father = registration_profiles("Budi".into(), "adult", true, "father").unwrap();
+        assert_eq!(father, vec![
+            ("Budi".into(), "adult".into()),
+            ("Ibu".into(), "adult".into()),
+            ("Anak laki-laki 1".into(), "child".into()),
+            ("Anak laki-laki 2".into(), "child".into()),
+            ("Kakek".into(), "senior".into()),
+            ("Nenek".into(), "senior".into()),
+        ]);
+
+        let mother = registration_profiles("Siti".into(), "adult", true, "mother").unwrap();
+        assert_eq!(mother[0], ("Siti".into(), "adult".into()));
+        assert_eq!(mother[1], ("Ayah".into(), "adult".into()));
+        assert_eq!(mother.len(), 6);
+    }
+
+    #[test]
+    fn default_registration_keeps_a_single_profile() {
+        assert_eq!(
+            registration_profiles("budi".into(), "adult", false, "father").unwrap(),
+            vec![("budi".into(), "adult".into())]
+        );
+    }
+
+    #[test]
+    fn family_template_rejects_unknown_primary_role() {
+        assert!(registration_profiles("Budi".into(), "adult", true, "child").is_err());
     }
 }
 

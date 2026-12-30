@@ -72,6 +72,14 @@ lulus uji end-to-end.
   masuk/keluar.
 - [ ] Ekspor laporan PDF/Excel, dokumen keluarga, dan target tabungan.
 
+### Fitur terbatas anak dan lansia (implementasi lanjutan)
+
+- [x] Anak dan lansia hanya melihat/mencatat transaksi pada profil aktif; pembayaran adalah catatan, bukan transfer.
+- [x] Tugas belajar dan poin tetap dikelola orang tua; anak hanya menandai penyelesaian.
+- [x] Lansia dapat melihat jadwal obat, mencatat dosis, dan meminta isi ulang tanpa mengubah resep atau stok.
+- [x] Orang tua dapat menandai permintaan isi ulang ditindaklanjuti atau ditolak.
+- [ ] Terapkan otorisasi server berdasarkan sesi; pembatasan antarmuka dan pemeriksaan relasi keluarga belum menggantikan kontrol akses autentikasi yang kuat.
+
 ## Keputusan produk
 
 - Template keluarga aktif secara default saat mendaftar, tetapi pengguna dapat

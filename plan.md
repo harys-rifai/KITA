@@ -69,6 +69,14 @@
 - [ ] Validasi end-to-end dengan PostgreSQL dan browser
 - Rincian audit dan prioritas lanjutan: [plan_pengembangan.md](./plan_pengembangan.md)
 
+## 9. Dompet dan batas fitur anak/lansia
+- [x] Anak dan lansia dapat melihat serta mencatat transaksi hanya untuk profil aktif
+- [x] Catatan pemasukan, belanja, dan pembayaran tanpa integrasi transfer/pembayaran nyata
+- [x] Lansia dapat menandai obat diminum dan meminta isi ulang; orang tua melihat serta menindaklanjuti permintaan
+- [x] Permintaan isi ulang tersimpan di server dan masuk antrean sinkronisasi offline
+- [x] Belajar/poin anak tetap berasal dari tugas dan jadwal yang dikelola orang tua
+- [ ] Perkuat otorisasi backend berbasis sesi sebelum pemakaian produksi; endpoint saat ini mengikuti pola autentikasi demo yang sudah ada
+
 ## Phases
 - [ ] Phase 1: MVP Wasm (months 1-2)
 - [ ] Phase 2: Senior/Child voice (months 3-4)

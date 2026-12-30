@@ -312,6 +312,9 @@ id:{
  'pm.adultOnly':'Hanya mode Dewasa yang bisa mengelola anggota',
  'bio.birth':'Tanggal lahir','bio.gender':'Jenis kelamin','bio.job':'Pekerjaan','bio.religion':'Agama','bio.addr':'Alamat','bio.emerg':'Kontak darurat',
  'nav.wallet':'Dompet','w.title':'Dompet Uang Saku','w.sub':'Saldo & mutasi keuanganmu','w.in':'Masuk','w.out':'Keluar','w.balance':'Saldo','w.history':'Riwayat','w.empty':'Belum ada transaksi',
+ 'w.add':'＋ Catat transaksi','w.kind':'Jenis transaksi','w.income':'Pemasukan','w.buy':'Belanja','w.payment':'Pembayaran tercatat','w.paymentNote':'Hanya catatan, bukan pembayaran atau transfer sungguhan.','w.amount':'Nominal (Rp)','w.detail':'Keterangan','w.category':'Kategori','w.save':'Simpan catatan','w.saved':'Transaksi dicatat',
+ 's.refill':'Minta isi ulang','s.refillSent':'Permintaan isi ulang dikirim','s.refillPending':'Permintaan menunggu keluarga','s.refillNote':'Catatan untuk keluarga (opsional)',
+ 'req.title':'Permintaan isi ulang obat','req.empty':'Belum ada permintaan isi ulang','req.profile':'Profil','req.med':'Obat','req.pending':'Menunggu','req.handled':'Ditindaklanjuti','req.rejected':'Ditolak','req.handle':'Tandai ditindaklanjuti','req.reject':'Tolak permintaan','req.syncError':'Permintaan gagal disinkronkan: ',
  'fin.account':'Akun (umum)','fin.for':'Untuk','fin.plan':'Plan','fin.in':'Pemasukan','fin.out':'Pengeluaran','fin.balance':'Saldo','fin.byCat':'Per Kategori','fin.plans':'Rencana Anggaran','fin.planNew':'Rencana Anggaran Baru','fin.planCat':'Kategori','fin.planAmt':'Jumlah rencana (Rp)','fin.planMonth':'Bulan (kosongkan = tiap bulan)','fin.planReq':'Isi kategori & jumlah','fin.familyTitle':'Akumulasi Keuangan Keluarga',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
@@ -377,7 +380,10 @@ en:{
  'cred.title':'Member Account Created','cred.sub':'Save credentials for','cred.user':'Username','cred.pass':'Password','cred.warn':'Save these — the password is shown only once.',
  'pm.adultOnly':'Only Adult mode can manage members',
  'bio.birth':'Birth date','bio.gender':'Gender','bio.job':'Occupation','bio.religion':'Religion','bio.addr':'Address','bio.emerg':'Emergency contact',
- 'nav.wallet':'Wallet','w.title':'Allowance Wallet','w.sub':'Your money balance & history','w.in':'In','w.out':'Out','w.balance':'Balance','w.history':'History','w.empty':'No transactions yet',
+ 'nav.wallet':'Wallet','w.title':'Personal Wallet','w.sub':'Your own balance & transaction history','w.in':'In','w.out':'Out','w.balance':'Balance','w.history':'History','w.empty':'No transactions yet',
+ 'w.add':'＋ Record transaction','w.kind':'Transaction type','w.income':'Income','w.buy':'Shopping','w.payment':'Payment record','w.paymentNote':'Record only; this does not process a real payment or transfer.','w.amount':'Amount (Rp)','w.detail':'Description','w.category':'Category','w.save':'Save record','w.saved':'Transaction recorded',
+ 's.refill':'Request refill','s.refillSent':'Refill request sent','s.refillPending':'Request is awaiting family','s.refillNote':'Note for family (optional)',
+ 'req.title':'Medication refill requests','req.empty':'No refill requests yet','req.profile':'Profile','req.med':'Medication','req.pending':'Pending','req.handled':'Handled','req.rejected':'Rejected','req.handle':'Mark handled','req.reject':'Reject request','req.syncError':'Could not sync refill request: ',
  'fin.account':'Account (general)','fin.for':'For','fin.plan':'Plan','fin.in':'Income','fin.out':'Expense','fin.balance':'Balance','fin.byCat':'By Category','fin.plans':'Budget Plans','fin.planNew':'New Budget Plan','fin.planCat':'Category','fin.planAmt':'Planned amount (Rp)','fin.planMonth':'Month (empty = monthly)','fin.planReq':'Fill category & amount','fin.familyTitle':'Family Finance Rollup',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
@@ -451,12 +457,17 @@ async function syncNow(){
     const res=await post('/api/sync/push',{records});
     if(res&&res.ok){
       const okIds=new Set((res.results||[]).filter(x=>!x.error).map(x=>x.client_id));
+      const failedRefill=(res.results||[]).find(x=>x.error&&creates.some(r=>r.table==='family_requests'&&r.client_id===x.client_id));
+      if(failedRefill)toast(t('req.syncError')+failedRefill.error,true);
       saveQueue(q.filter(r=>!(r.op!=='update'&&r.op!=='delete'&&okIds.has(r.client_id))).concat(updates,deletes));
     }
   }
   for(const u of updates){
-    const res=await api('/api/crud/'+u.table+'/'+u.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u.data)});
+    const res=u.table==='family_requests'
+      ?await post('/api/family/requests/'+u.id+'/status',{user_id:session.user_id,status:u.data.status})
+      :await api('/api/crud/'+u.table+'/'+u.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u.data)});
     if(res&&res.ok!==false)saveQueue(queue().filter(r=>r!==u));
+    else if(u.table==='family_requests'&&res)toast(res.error||t('saveFail'),true);
   }
   for(const d of deletes){
     const res=await api('/api/crud/'+d.table+'/'+d.id,{method:'DELETE'});
@@ -671,7 +682,7 @@ function logout(){S.set('kita_session',null);S.set('kita_profile',null);location
 const NAV={
   adult:[['dashboard','📊','nav.dashboard'],['finance','💸','nav.finance'],['family','👨‍👩‍👧','nav.family'],['tools','🛠️','nav.tools']],
   child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['wallet','💰','nav.wallet'],['help','❓','nav.help']],
-  senior:[['home','🏠','nav.home'],['family','👨‍👩‍👧','nav.family']]
+  senior:[['home','🏠','nav.home'],['wallet','💰','nav.wallet'],['family','👨‍👩‍👧','nav.family']]
 };
 // Rules per profil (diatur parent -> disimpan di user_profiles.settings.rules)
 // key = nav tab / fitur; default semua boleh. adult juga bisa 'sos'.
@@ -691,12 +702,12 @@ function toggleSidebar(open){$('sidebar').classList.toggle('open',open);$('overl
 
 /* ================= DATA ================= */
 async function loadData(){
-  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,plans,members]=await Promise.all([
+  const [tx,meds,medlogs,sched,todos,rems,locs,zones,profiles,plans,members,requests]=await Promise.all([
     api('/api/crud/transactions'),api('/api/crud/medications'),api('/api/crud/medication_logs'),
     api('/api/crud/child_schedules'),api('/api/crud/todo_tasks'),api('/api/crud/reminders'),
     api('/api/crud/user_locations'),api('/api/crud/safe_zones'),api('/api/crud/user_profiles'),api('/api/crud/finance_plans'),
-    api('/api/family/members?user_id='+session.user_id)]);
-  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],finance_plans:plans||[],_members:(members&&members.members)||[]};
+    api('/api/family/members?user_id='+session.user_id),api('/api/family/requests?user_id='+session.user_id)]);
+  DB={transactions:tx||[],medications:meds||[],medication_logs:medlogs||[],child_schedules:sched||[],todo_tasks:todos||[],reminders:rems||[],user_locations:locs||[],safe_zones:zones||[],_profiles:profiles||[],finance_plans:plans||[],_members:(members&&members.members)||[],family_requests:Array.isArray(requests)?requests:[]};
   if(profile){const full=DB._profiles.find(x=>x.id===profile.id);if(full)profile={...profile,settings:full.settings||{}};}
   render();
 }
@@ -731,6 +742,7 @@ function render(){
     else renderChildTools();
   }else{
     if(currentTab==='home')renderSeniorHome();
+    else if(currentTab==='wallet')renderProfileWallet();
     else renderSeniorFamily();
   }
   applyI18n();
@@ -915,12 +927,14 @@ function renderAdFamily(){
           ${acts.map(a=>`<button class="btn ghost sm" onclick="famForm('${a[0]}',${p.id})">${a[1]} ${t(a[2])}</button>`).join('')}
         </div></div>`).join('')||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>'}
       <p class="sub" style="margin-top:10px">${t('fam.hint')}</p></div>
+    <div class="card" style="margin-bottom:16px"><h3>💊 ${t('req.title')}</h3><div id="refillRequests"></div></div>
     <div class="card" style="margin-bottom:16px"><h3>🌳 ${t('tree.title')}</h3><div id="treeBox"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
     <div class="card" style="margin-bottom:16px"><h3>📋 ${t('ov.title')}</h3><div id="ovBox"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
     <div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">📅 ${t('ev.title')}</h3><button class="btn sm" onclick="eventForm(null)">${t('ev.add')}</button></div><div id="evBox" style="margin-top:10px"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
     <div id="famBox"><div class="empty"><span class="eic">⏳</span>${t('a.loading')}</div></div>
     <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>
     <div class="card" style="margin-top:20px"><h3>💰 ${t('fin.familyTitle')}</h3><div id="finBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>`;
+  renderFamilyRequests();
   api('/api/finance/family?user_id='+session.user_id).then(f=>{
     const fb=$('finBox');if(!fb||!f)return;
     const acc=f.account||{};
@@ -1275,21 +1289,79 @@ function renderChildProfile(){
     ${DB.child_schedules.filter(s=>s.profile_id===profile.id).map(s=>`<div class="row-card"><div class="ic">📅</div><div class="tx"><b>${esc(s.activity_name)}</b><span>${s.day_of_week} ${s.start_time||''}-${s.end_time||''}</span></div>${s.is_completed?'<span class="pill green">✓</span>':''}</div>`).join('')||'<div class="empty">'+t('c.noSched')+'</div>'}`;
 }
 /* ---- child wallet: saldo & mutasi uang saku sendiri ---- */
-function renderChildWallet(){
+function renderChildWallet(){renderProfileWallet()}
+function renderProfileWallet(){
   const tx=DB.transactions.filter(t=>t.profile_id===profile.id);
   const inc=tx.filter(t=>t.transaction_type==='income').reduce((a,t)=>a+Number(t.amount||0),0);
   const exp=tx.filter(t=>t.transaction_type!=='income').reduce((a,t)=>a+Number(t.amount||0),0);
   $('view').innerHTML=`<div class="page-title">${t('w.title')}</div><div class="page-sub">${t('w.sub')}</div>
+    <button class="btn" style="margin:8px 0 14px" onclick="openProfileTx()">${t('w.add')}</button>
     <div class="stat-row" style="grid-template-columns:1fr 1fr 1fr">
       <div class="mini"><b style="color:var(--ok)">${fmt(inc)}</b><span>${t('w.in')}</span></div>
       <div class="mini"><b style="color:var(--bad)">${fmt(exp)}</b><span>${t('w.out')}</span></div>
       <div class="mini"><b style="color:var(--brand)">${fmt(inc-exp)}</b><span>${t('w.balance')}</span></div>
     </div>
     <div class="sec">${t('w.history')}</div>
-    ${tx.slice(0,30).map(r=>`<div class="row-card"><div class="ic">${r.transaction_type==='income'?'💰':'🛍️'}</div>
-      <div class="tx"><b>${esc(r.merchant_name||r.category||'—')}</b><span>${esc((r.transaction_date||'').slice(0,10))}</span></div>
+    ${tx.slice().sort((a,b)=>(b.transaction_date||'').localeCompare(a.transaction_date||'')).slice(0,30).map(r=>`<div class="row-card"><div class="ic">${r.transaction_type==='income'?'💰':r.transaction_type==='bill'?'🧾':'🛍️'}</div>
+      <div class="tx"><b>${esc(r.merchant_name||r.category||'—')}</b><span>${esc((r.transaction_date||'').slice(0,10))} · ${esc(r.category||'')}</span></div>
       <div class="amt ${r.transaction_type==='income'?'in':'out'}">${r.transaction_type==='income'?'+':'−'} ${fmt(r.amount)}</div></div>`).join('')
       ||'<div class="empty">'+t('w.empty')+'</div>'}`;
+}
+function openProfileTx(){
+  openModal(`<h2>${t('w.add')}</h2>
+    <div class="field"><label>${t('w.kind')}</label><select id="pTxType"><option value="income">${t('w.income')}</option><option value="expense">${t('w.buy')}</option><option value="bill">${t('w.payment')}</option></select></div>
+    <p class="sub">${t('w.paymentNote')}</p>
+    <div class="field"><label>${t('w.amount')}</label><input id="pTxAmount" type="number" min="1" step="1" inputmode="numeric"></div>
+    <div class="field"><label>${t('w.category')}</label><input id="pTxCategory" maxlength="80"></div>
+    <div class="field"><label>${t('w.detail')}</label><input id="pTxDetail" maxlength="160"></div>
+    <div class="actions"><button class="btn" onclick="saveProfileTx()">${t('w.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function saveProfileTx(){
+  const amount=Number($('pTxAmount').value),type=$('pTxType').value;
+  if(!Number.isFinite(amount)||amount<=0){toast(t('m.fillAmt'),true);return}
+  const id='wallet-'+profile.id+'-'+Date.now();
+  const category=$('pTxCategory').value.trim()||(type==='income'?t('w.income'):type==='bill'?t('w.payment'):t('w.buy'));
+  const data={client_id:id,user_id:session.user_id,profile_id:profile.id,transaction_type:type,category,amount,
+    transaction_date:new Date().toISOString().slice(0,19).replace('T',' '),
+    merchant_name:$('pTxDetail').value.trim()||category,description:type==='bill'?t('w.paymentNote'):null};
+  enqueue({table:'transactions',client_id:id,data});
+  DB.transactions.push({id:'tmp-'+Date.now(),...data});
+  closeModal();render();toast(t('w.saved'));syncNow();
+}
+function renderFamilyRequests(){
+  const box=$('refillRequests');if(!box)return;
+  const rows=DB.family_requests||[];
+  box.innerHTML=rows.map(r=>`<div class="row-card"><div class="ic">💊</div><div class="tx"><b>${esc(r.title)}</b>
+    <span>${t('req.profile')}: ${esc(r.profile_name||'—')} · ${t('req.med')}: ${esc(r.medication_name||'—')}</span>
+    ${r.details?`<span>${esc(r.details)}</span>`:''}</div>
+    <span class="pill ${r.status==='pending'?'amber':r.status==='handled'?'green':'blue'}">${t('req.'+r.status)}</span>
+    ${r.status==='pending'&&!isTmp(r)?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="setRefillStatus(${Number(r.id)},'handled')">${t('req.handle')}</button><button class="btn ghost sm" onclick="setRefillStatus(${Number(r.id)},'rejected')">${t('req.reject')}</button></div>`:''}</div>`).join('')
+    ||`<div class="empty" style="padding:14px">${t('req.empty')}</div>`;
+}
+async function setRefillStatus(id,status){
+  const row=(DB.family_requests||[]).find(r=>Number(r.id)===id);if(!row||row.status!=='pending')return;
+  row.status=status;renderFamilyRequests();
+  enqueue({op:'update',table:'family_requests',id,data:{status},client_id:'refill-status-'+id});
+  await syncNow();
+}
+function openRefillRequest(medId){
+  const med=DB.medications.find(m=>m.id===medId&&m.profile_id===profile.id&&m.is_active!==false);
+  if(!med||profile.age_group!=='senior')return;
+  const pending=(DB.family_requests||[]).some(r=>Number(r.profile_id)===profile.id&&Number(r.medication_id)===medId&&r.status==='pending');
+  if(pending){toast(t('s.refillPending'));return}
+  openModal(`<h2>${t('s.refill')}</h2><p class="sub">${esc(med.medication_name)}</p>
+    <div class="field"><label>${t('s.refillNote')}</label><textarea id="refillDetails" rows="3" maxlength="300"></textarea></div>
+    <div class="actions"><button class="btn" onclick="sendRefillRequest(${med.id})">${t('s.refill')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function sendRefillRequest(medId){
+  const med=DB.medications.find(m=>m.id===medId&&m.profile_id===profile.id&&m.is_active!==false);if(!med)return;
+  const clientId='refill-'+profile.id+'-'+med.id+'-'+Date.now();
+  const data={client_id:clientId,user_id:session.user_id,profile_id:profile.id,medication_id:med.id,
+    request_type:'medication_refill',title:med.medication_name,details:$('refillDetails').value.trim()||null};
+  enqueue({table:'family_requests',client_id:clientId,data});
+  DB.family_requests=DB.family_requests||[];
+  DB.family_requests.unshift({id:'tmp-'+Date.now(),...data,status:'pending',profile_name:profile.name,medication_name:med.medication_name});
+  closeModal();render();toast(t('s.refillSent'));syncNow();
 }
 function renderChildTools(){
   $('view').innerHTML=`<div class="page-title">${t('c.help')}</div>
@@ -1311,10 +1383,15 @@ function renderSeniorHome(){
         <p style="margin-top:8px;font-size:15px">${t('s.left')} <b>${m.remaining_stock??'?'} ${t('m.stock').toLowerCase()}</b></p>
         ${log?`<div style="margin-top:14px;font-size:22px;color:var(--ok)">✅ ${t('s.takenAt')} ${esc((log.taken_time||'').slice(11,16))}</div>`
               :`<button class="btn take" onclick="markMed(${m.id})">${t('s.takeBtn')}</button>`}
+        ${(DB.family_requests||[]).some(r=>Number(r.profile_id)===profile.id&&Number(r.medication_id)===m.id&&r.status==='pending')
+          ?`<p class="sub" style="margin-top:8px">⏳ ${t('s.refillPending')}</p>`
+          :`<button class="btn ghost sm" style="margin-top:8px" onclick="openRefillRequest(${m.id})">＋ ${t('s.refill')}</button>`}
       </div>`;
     }).join('')||'<div class="empty"><span class="eic">💊</span>'+t('s.noMeds')+'</div>'}
     <div class="page-title" style="font-size:17px;margin-top:10px">${t('s.remind')}</div>
     ${DB.reminders.filter(r=>r.profile_id===profile.id&&r.is_active!==false).map(r=>`<div class="row-card"><div class="ic">⏰</div><div class="tx"><b>${esc(r.title)}</b><span>${esc((r.reminder_time||'').slice(0,5))} ${t('s.daily')}</span></div></div>`).join('')||'<div class="empty" style="padding:16px">'+t('s.noRemind')+'</div>'}
+    <div class="page-title" style="font-size:17px;margin-top:16px">${t('req.title')}</div>
+    ${(DB.family_requests||[]).filter(r=>Number(r.profile_id)===profile.id).map(r=>`<div class="row-card"><div class="ic">💊</div><div class="tx"><b>${esc(r.medication_name||r.title)}</b><span>${t('req.'+r.status)}${r.details?' · '+esc(r.details):''}</span></div></div>`).join('')||`<div class="empty" style="padding:14px">${t('req.empty')}</div>`}
     </div>`;
 }
 function markMed(medId){

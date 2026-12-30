@@ -92,6 +92,8 @@ fn api_routes() -> Router<Arc<AppState>> {
         .route("/api/family/member", axum::routing::post(family_member_add))
         .route("/api/family/members", get(family_members))
         .route("/api/family/link", axum::routing::post(family_link))
+        .route("/api/family/requests", get(family_requests))
+        .route("/api/family/requests/:id/status", axum::routing::post(family_request_status))
         .route("/api/family/overview", get(family_overview))
         .route("/api/family/finance_tree", get(family_finance_tree))
         .route("/api/sos", axum::routing::post(sos))
@@ -590,7 +592,7 @@ async fn register(axum::extract::State(s): axum::extract::State<Arc<AppState>>, 
 
 #[cfg(test)]
 mod registration_tests {
-    use super::registration_profiles;
+    use super::{registration_profiles, sync_table};
 
     #[test]
     fn family_template_creates_all_six_roles_and_supports_either_parent() {
@@ -622,6 +624,14 @@ mod registration_tests {
     fn family_template_rejects_unknown_primary_role() {
         assert!(registration_profiles("Budi".into(), "adult", true, "child").is_err());
     }
+
+    #[test]
+    fn refill_requests_are_create_sync_only_and_keep_status_server_managed() {
+        let (table, columns) = sync_table("family_requests").unwrap();
+        assert_eq!(table, "user_data.family_requests");
+        assert!(columns.iter().any(|(name, _)| *name == "medication_id"));
+        assert!(!columns.iter().any(|(name, _)| *name == "status"));
+    }
 }
 
 // ---- Sync (offline-first): push batch + pull all ----
@@ -641,6 +651,10 @@ fn sync_table(t: &str) -> Option<(&'static str, &'static [(&'static str, &'stati
         "todo_tasks" => Some(("user_data.todo_tasks", &[
             ("profile_id",INT),("task_title",""),("task_description",""),("category",""),("priority",""),
             ("due_date",TS),("is_completed",BOOL),("reminder_at",TS),
+        ])),
+        "family_requests" => Some(("user_data.family_requests", &[
+            ("client_id",""),("user_id",INT),("profile_id",INT),("medication_id",INT),
+            ("request_type",""),("title",""),("details",""),
         ])),
         "child_schedules" => Some(("user_data.child_schedules", &[
             ("profile_id",INT),("day_of_week",""),("start_time","time"),("end_time","time"),("activity_name",""),
@@ -672,6 +686,9 @@ fn bind_val<'q>(q: sqlx::query::Query<'q, sqlx::Postgres, sqlx::postgres::PgArgu
 
 async fn insert_sync_row(pool: &sqlx::PgPool, table: &str, data: &serde_json::Value) -> Result<i64, String> {
     let (qn, cols) = match sync_table(table) { Some(v)=>v, None=>return Err("table not syncable".into()) };
+    if table=="family_requests" {
+        validate_family_refill_request(pool, data).await?;
+    }
     let obj = data.as_object().ok_or("data must be object")?;
     let mut names: Vec<&str> = vec![]; let mut casts: Vec<&str> = vec![]; let mut vals: Vec<&serde_json::Value> = vec![];
     for (c, cast) in cols {
@@ -686,6 +703,44 @@ async fn insert_sync_row(pool: &sqlx::PgPool, table: &str, data: &serde_json::Va
     for (v, c) in vals.iter().zip(casts.iter()) { query = bind_val(query, v, c); }
     let row = query.fetch_one(pool).await.map_err(|e| e.to_string())?;
     Ok(sqlx::Row::get::<i32,_>(&row, 0) as i64)
+}
+
+async fn validate_family_refill_request(pool: &sqlx::PgPool, data: &serde_json::Value) -> Result<(), String> {
+    let id = |key: &str| data.get(key).and_then(|v| {
+        v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+    }).and_then(|n| i32::try_from(n).ok()).filter(|n| *n > 0);
+    let user_id = id("user_id").ok_or("user_id is required")?;
+    let profile_id = id("profile_id").ok_or("profile_id is required")?;
+    let medication_id = id("medication_id").ok_or("medication_id is required")?;
+    let request_type = data.get("request_type").and_then(|v| v.as_str()).unwrap_or("");
+    let client_id = data.get("client_id").and_then(|v| v.as_str()).unwrap_or("");
+    let title = data.get("title").and_then(|v| v.as_str()).unwrap_or("").trim();
+    if request_type != "medication_refill" || client_id.is_empty() || title.is_empty() {
+        return Err("invalid refill request".into());
+    }
+
+    let belongs_to_family = sqlx::query_scalar::<_, bool>(
+        "WITH RECURSIVE family(id) AS (
+            SELECT id FROM master.users WHERE id=$1
+            UNION
+            SELECT u.id FROM master.users u JOIN family f ON u.parent_user_id=f.id
+         )
+         SELECT EXISTS(
+            SELECT 1 FROM master.user_profiles p
+            WHERE p.id=$2 AND p.age_group='senior' AND p.user_id IN (SELECT id FROM family)
+         )"
+    ).bind(user_id).bind(profile_id).fetch_one(pool).await.map_err(|e| e.to_string())?;
+    if !belongs_to_family {
+        return Err("refill requests are only available to senior profiles in this family".into());
+    }
+
+    let medication_matches = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM user_data.medications WHERE id=$1 AND profile_id=$2 AND is_active)"
+    ).bind(medication_id).bind(profile_id).fetch_one(pool).await.map_err(|e| e.to_string())?;
+    if !medication_matches {
+        return Err("active medication does not belong to this profile".into());
+    }
+    Ok(())
 }
 
 // POST /api/sync/push — batch upload dari klien offline (idempotent via client_id)
@@ -704,6 +759,13 @@ async fn sync_push(axum::extract::State(s): axum::extract::State<Arc<AppState>>,
                     results.push(serde_json::json!({"client_id":cid,"id":row.id,"skipped":true})); continue;
                 }
             }
+        } else if table=="family_requests" {
+            if let Some(cid)=&client_id {
+                if let Ok(Some(id)) = sqlx::query_scalar::<_, i32>("SELECT id FROM user_data.family_requests WHERE client_id=$1")
+                    .bind(cid).fetch_optional(&s.pool).await {
+                    results.push(serde_json::json!({"client_id":cid,"id":id,"skipped":true})); continue;
+                }
+            }
         }
         match insert_sync_row(&s.pool, table, &data).await {
             Ok(id) => results.push(serde_json::json!({"client_id":client_id,"id":id,"skipped":false})),
@@ -711,6 +773,54 @@ async fn sync_push(axum::extract::State(s): axum::extract::State<Arc<AppState>>,
         }
     }
     Json(serde_json::json!({"ok":true,"results":results}))
+}
+
+async fn family_requests(
+    axum::extract::State(s): axum::extract::State<Arc<AppState>>,
+    axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String,String>>,
+) -> Json<serde_json::Value> {
+    let user_id: i32 = q.get("user_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    if user_id <= 0 {
+        return Json(serde_json::json!({"ok":false,"error":"user_id required"}));
+    }
+    let rows = sqlx::query_as::<_, (serde_json::Value,)>(
+        "SELECT jsonb_build_object(
+            'id',r.id,'user_id',r.user_id,'profile_id',r.profile_id,
+            'profile_name',p.profile_name,'medication_id',r.medication_id,
+            'medication_name',m.medication_name,'request_type',r.request_type,
+            'title',r.title,'details',r.details,'status',r.status,
+            'created_at',r.created_at,'updated_at',r.updated_at
+         )
+         FROM user_data.family_requests r
+         JOIN master.user_profiles p ON p.id=r.profile_id
+         LEFT JOIN user_data.medications m ON m.id=r.medication_id
+         WHERE r.user_id=$1
+         ORDER BY (r.status='pending') DESC, r.created_at DESC"
+    ).bind(user_id).fetch_all(&s.pool).await;
+    match rows {
+        Ok(rows) => Json(serde_json::json!(rows.into_iter().map(|row| row.0).collect::<Vec<_>>())),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    }
+}
+
+async fn family_request_status(
+    axum::extract::Path(id): axum::extract::Path<i32>,
+    axum::extract::State(s): axum::extract::State<Arc<AppState>>,
+    axum::extract::Json(body): axum::extract::Json<serde_json::Value>,
+) -> Json<serde_json::Value> {
+    let user_id = body.get("user_id").and_then(|v| v.as_i64()).and_then(|n| i32::try_from(n).ok()).unwrap_or(0);
+    let status = body.get("status").and_then(|v| v.as_str()).unwrap_or("");
+    if user_id <= 0 || !["handled", "rejected"].contains(&status) {
+        return Json(serde_json::json!({"ok":false,"error":"invalid request status"}));
+    }
+    match sqlx::query(
+        "UPDATE user_data.family_requests SET status=$1, updated_at=CURRENT_TIMESTAMP
+         WHERE id=$2 AND user_id=$3 AND (status='pending' OR status=$1)"
+    ).bind(status).bind(id).bind(user_id).execute(&s.pool).await {
+        Ok(result) if result.rows_affected() == 1 => Json(serde_json::json!({"ok":true})),
+        Ok(_) => Json(serde_json::json!({"ok":false,"error":"request not found or already handled"})),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    }
 }
 
 // GET /api/sync/pull?user_id=N — initial sync / ganti HP: tarik semua data user

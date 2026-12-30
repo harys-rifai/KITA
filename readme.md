@@ -1,83 +1,125 @@
-Untuk menggabungkan ketiga segmen pengguna (Anak SD, Dewasa, Lansia) ke dalam satu aplikasi dengan User Experience (UX) yang optimal, kita tidak bisa langsung membangun semuanya sekaligus. Kita harus menggunakan pendekatan Modular Monolith di mana satu inti aplikasi (Core Engine) melayani tampilan antarmuka yang berubah total sesuai profil usia.
-1. ARSITEKTUR SISTEM (SYSTEM ARCHITECTURE)
-Arsitektur ini memisahkan logika berat di Rust dan tampilan adaptif di sisi depan:
-Lapisan Inti (Rust Core / rustlib):
-Profile & State Manager: Mengatur mode aktif (Anak/Dewasa/Lansia) dan memuat batasan fitur.
-AI Orchestrator: Menghubungkan input pengguna ke model bahasa lokal (seperti Sahabat-AI). Di sini, system prompt diubah otomatis:
-Anak: "Jawab layaknya guru TK yang sabar, gunakan analogi sederhana."
-Lansia: "Jawab singkat, huruf besar, fokus pada kesehatan/jadwal."
-Local Database (SQLite via Rust): Menyimpan data pengeluaran, jadwal obat, dan riwayat belajar secara lokal (privasi terjaga).
-Audio/Voice Engine: Menerjemahkan input suara (Speech-to-Text) dan membacakan jawaban (Text-to-Speech) khusus untuk anak dan lansia.
-Lapisan Jembatan (Bridge Layer):
-Wasm-bindgen: Menghubungkan Rust Core ke aplikasi Web (WebAssembly).
-Tauri v2 / JNI: Menghubungkan Rust Core ke aplikasi Android.
-Lapisan Antarmuka (UI/UX Adaptif):
-Dibangun menggunakan Dioxus (UI berbasis Rust) atau Web UI (HTML/CSS/JS via Tauri).
-UI Anak: Penuh warna, maskot animasi, tombol mikrofon raksasa, minim teks.
-UI Dewasa: Dasbor bersih, grafik keuangan, daftar tugas (to-do list), input ketik.
-UI Lansia: Kontras tinggi, ukuran teks sangat besar, 1-2 tombol utama saja ("Bicara" & "Darurat").
-2. RENCANA PEMBUATAN BERTAHAP (PHASED DEVELOPMENT PLAN)
-Karena kurva belajar Rust cukup menantang, kita membagi pengembangan menjadi 4 fase agar cepat mendapat umpan balik pengguna (feedback loop):
-FASE 1: FONDASI & MVP WEBASSEMBLY (BULAN 1–2)
-Fokus: Membangun Rust Core dan merilis versi Web (Wasm) agar bisa langsung diuji coba lewat browser ponsel/laptop tanpa instalasi.
-Fitur:
-Layar pemilihan profil awal (Anak/Dewasa/Lansia).
-Integrasi AI dasar (Tanya-jawab teks & suara sederhana).
-UX Goal: Memastikan perpindahan profil mengubah tampilan secara instan.
-FASE 2: MODE LANSIA & ANAK — PRIORITAS SUARA (BULAN 3–4)
-Fokus: Menyempurnakan aksesibilitas (UX terpenting untuk dua segmen ini).
-Fitur:
-Lansia: Pengingat minum obat (alarm lokal) & asisten suara satu sentuhan.
-Anak: Tutor AI ramah yang bisa membacakan rangkuman pelajaran lewat suara.
-UX Goal: Uji coba ke anak SD dan lansia. Apakah mereka bisa memakai aplikasi tanpa bantuan orang dewasa?
-FASE 3: MODE DEWASA & INTEGRASI ANDROID (BULAN 5–6)
-Fokus: Membungkus aplikasi menjadi APK Android menggunakan Tauri v2.
-Fitur:
-Pencatat keuangan pribadi dan to-do list (penyimpanan SQLite lokal).
-Notifikasi sistem Android untuk jadwal obat dan tugas.
-UX Goal: Sinkronisasi data lancar dan aplikasi berjalan sangat hemat baterai.
-FASE 4: OPTIMASI & MONETISASI SAAS (BULAN 7+)
-Fokus: Skalabilitas dan model bisnis langganan bulanan.
-Fitur:
-Mode "Keluarga" (Orang tua bisa memantau progres belajar anak dan jadwal obat kakek/nenek dari satu akun dewasa).
-Paket langganan bulanan terjangkau untuk akses kuota AI tanpa batas.
-## Implementasi Saat Ini (2026-12-29)
+# 🏡 KITA — Asisten Keluarga
 
-Backend Rust (Axum + PostgreSQL) melayani **tiga antarmuka** dalam satu proses:
+**KITA** membantu keluarga mengelola keuangan, tugas, jadwal, obat, dan kebutuhan
+anggota keluarga dalam satu aplikasi. Antarmuka menyesuaikan profil **Dewasa**,
+**Anak**, atau **Lansia**.
 
-| Port | Isi |
+> 🧭 Orang tua mengatur kebutuhan anggota dan memantau progresnya. Anak dan
+> lansia mendapat fitur mandiri yang lebih terbatas sesuai profil.
+
+## ✨ Fitur utama
+
+- 👨‍👩‍👧‍👦 **Template keluarga saat registrasi** — membuat profil contoh Ayah,
+  Ibu, dua anak laki-laki, Kakek, dan Nenek. Template dapat dinonaktifkan.
+- 👤 **Akun langsung aktif** setelah registrasi; paket langganan tetap berstatus
+  `trial`. Profil keluarga berbagi akun keluarga dan bukan akun login terpisah.
+- 🧩 **Antarmuka adaptif** — mode Dewasa, Anak, dan Lansia dengan navigasi,
+  bahasa Indonesia/Inggris, serta layout responsif.
+- 💸 **Keuangan keluarga** — catat pemasukan, pengeluaran dan tagihan; lihat
+  anggaran, ringkasan keluarga, ekspor CSV, serta alat scan struk dan cek pesan
+  mencurigakan.
+- 📝 **Task dan belajar** — orang tua dapat membuat tugas untuk profil anggota;
+  anak dapat menyelesaikan quest dan memperoleh poin.
+- 📅 **Jadwal keluarga** — atur kegiatan untuk setiap profil dan pantau statusnya.
+- 💊 **Obat** — orang tua mengelola obat; anggota dapat melihat jadwal dan
+  mencatat dosis. Stok menipis dan obat terlewat dapat ditampilkan sebagai alert.
+- ⏰ **Reminder** — kelola waktu, pengulangan, dan status aktif per profil.
+- 💰 **Dompet terbatas** — anak dan lansia dapat melihat atau mencatat transaksi
+  pada profilnya sendiri. Catatan transaksi bukan transfer atau pembayaran.
+- 🔄 **Sinkronisasi** — antrean perubahan offline pada client dan sinkronisasi
+  berkala.
+- 🆘 **SOS keluarga** — tersedia untuk profil Dewasa, Anak, maupun Lansia selama
+  aturan SOS profil tersebut tidak dinonaktifkan.
+
+## 👨‍👩‍👧 Template keluarga
+
+| Ikon | Contoh profil | Kelompok | Kontrol keluarga |
+|---|---|---|---|
+| 💼 | **Ayah** | Dewasa | Task, Schedule, Med, Reminder, Rules |
+| 💼 | **Ibu** | Dewasa | Task, Schedule, Med, Reminder, Rules |
+| 🧒 | **Anak laki-laki 1** | Anak SD | Task, Schedule, Med, Reminder, Rules |
+| 🧒 | **Anak laki-laki 2** | Anak SD | Task, Schedule, Med, Reminder, Rules |
+| 👵 | **Kakek** | Lansia | Task, Schedule, Med, Reminder, Rules |
+| 👵 | **Nenek** | Lansia | Task, Schedule, Med, Reminder, Rules |
+
+Nama dan peran contoh dapat disesuaikan. Orang tua mengelola setiap kategori
+untuk profil terkait; ketersediaan fitur mandiri tetap mengikuti kelompok dan
+aturan profil.
+
+### 👪 Batas akses per kelompok
+
+- **Dewasa / orang tua:** mengelola keluarga, keuangan, serta task, jadwal, obat,
+  reminder, dan Rules untuk profil anggota.
+- **Anak:** melihat quest dan poin, menandai tugas selesai, serta menggunakan
+  dompet profilnya. Anak tidak mengubah task atau resep obat milik keluarga.
+- **Lansia:** melihat jadwal obat, mencatat dosis, mengelola catatan pribadi
+  terbatas, dan meminta isi ulang. Permintaan isi ulang ditindaklanjuti atau
+  ditolak oleh orang tua.
+
+## 📊 Monitoring keluarga
+
+Di halaman keluarga, orang tua dapat membuka panel monitoring untuk tiap profil:
+
+| Kategori | Yang dipantau |
 |---|---|
-| `:8080` | Admin dashboard (`/`) + mobile-style app (`/app`) + semua API |
-| `:8070` | Web client user (`web/index.html`) — layout desktop, semua fitur |
+| 📝 Task | Status tugas selesai atau belum selesai |
+| 📅 Schedule | Status kegiatan selesai atau belum selesai |
+| 💊 Med | Catatan dosis hari ini, termasuk diminum atau terlewat |
+| ⏰ Reminder | Pengaturan waktu, pengulangan, dan aktif/nonaktif |
+| ⚙️ Rules | Fitur profil yang diizinkan atau dibatasi, termasuk SOS |
 
-### Fitur yang sudah jalan
+**Catatan akurasi:** reminder saat ini hanya menyimpan konfigurasi. Aplikasi
+belum mencatat apakah notifikasi benar-benar dikirim atau diselesaikan. “Belum
+ada catatan hari ini” pada obat berarti belum ada log untuk hari ini, bukan
+bukti bahwa obat terlewat.
 
-- **Autentikasi**: login/register dengan email **atau username**, bcrypt; lupa password (verifikasi HP), ganti password, reset oleh admin; session persist saat refresh
-- **Multi-bahasa**: ID/EN di ketiga UI (`localStorage: kita_lang`)
-- **Profil keluarga betingkat**: `users` (akun login) → `user_profiles` (anggota: adult/child/senior + PIN opsional + `settings.rules`). Orang tua mengelola semua dari halaman picker / tab Keluarga
-- **Mode anak**: quest board (tugas + jadwal), poin, Pohon Kebaikan, **Dompet uang saku** (mutasi `transactions.profile_id`)
-- **Mode lansia**: tombol obat raksasa + undo 5 detik, reminder, SOS FAB
-- **Mode dewasa**: dashboard keuangan, transaksi (dengan atribusi per profil), scan struk OCR, cek penipuan, kuota freemium, ekspor CSV
-- **Manajemen keluarga oleh orang tua**: buat tugas/jadwal/obat/reminder untuk profil mana pun; atur rules per mode (tab & SOS)
-- **Financial planning** (`plan_finance.md`): `finance_plans` = anggaran per profil+kategori+bulan; `GET /api/finance/summary` (realisasi vs plan), `GET /api/finance/family` (akumulasi ke akun induk); UI rencana-vs-realisasi + rollup keluarga di web client
-- **Family management** (`plan_keluarga.md`): hierarki `users`→member `users`→`user_profiles` **multi-generasi** (kakek/nenek→ortua→anak→cucu via `parent_user_id` rekursif + `depth`); biodata lengkap, link profile↔user via `/api/family/link`; **Pohon Keluarga** + pemilih parent saat tambah anggota; **Kegiatan Keluarga** `family_events` (makan/perjalanan/kesehatan/pendidikan/ibadah/belanja — tanggal, biaya, peserta, status); `GET /api/family/overview` = ringkasan agregat (anggota, saldo bulan ini, obat hari ini, tugas pending, event mendatang)
-- **Offline-first client**: antrian `localStorage` → `POST /api/sync/push` (idempotent via `client_id`), auto-sync 60 dtk
-- **Admin CRUD**: 20 tabel (`/api/crud/*`) dengan typed form (date/time/datetime picker, number, datalist, boolean), auto-refresh + interval 30 dtk
-- **Alerts engine**: obat terlambat, stok menipis, geofence anak, sync gagal → `/api/alerts` + notification bell
+## 🆘 Cara kerja SOS
 
-### Database 
+1. Tekan tombol **SOS merah** di kanan bawah pada profil yang aktif.
+2. Konfirmasi yang ditampilkan menyesuaikan kelompok profil.
+3. Jika izin lokasi diberikan, posisi ditambahkan pada permintaan SOS.
+4. KITA menyiapkan pesan dan tautan berbagi WhatsApp untuk keluarga.
 
-PostgreSQL `db_assitant`, schema `master` (users, profiles, config, versions) + `user_data` (transaksi, obat, jadwal, lokasi, plans, family_events). Migrasi: `scripts/migration_v2..v9.sql`, seed: `seed_v2.sql`, `seed_v4.sql` (data uji keluarga user 41).
+SOS **tidak mengirim broadcast otomatis**. Pengguna tetap perlu membagikan pesan
+melalui WhatsApp. Orang tua dapat membatasi tombol SOS melalui Rules profil.
 
-### Menjalankan
+## 🖥️ Antarmuka
 
-Backend membutuhkan Rust dan Cargo (`rustup`); di Windows, jalankan dari Git Bash dan buka ulang terminal setelah menginstal Rust.
+| URL lokal | Isi |
+|---|---|
+| `http://localhost:8080/` | Dashboard admin dan API |
+| `http://localhost:8080/app` | Aplikasi adaptif untuk keluarga |
+| `http://localhost:8070/` | Web client pengguna |
+
+## ⚙️ Menjalankan untuk pengembangan
+
+**Kebutuhan:** Rust/Cargo, PostgreSQL, dan klien `psql`. Pada Windows, gunakan
+Git Bash untuk menjalankan skrip.
 
 ```bash
-sh run.sh   # DATABASE_URL default postgres://postgres:***@localhost:5006/db_assitant
+sh run.sh
 ```
 
-## Version Log
-- App v1.0.0 / Backend v1.0.0 (2026-12-24): initial KITA admin UI, reports, version tracking tables.
-- Web client + i18n + family management + finance plans (2026-12-29): port 8070, profile rules, finance_plans, /api/finance/* endpoints.
-- Family management system (2026-12-29): `family_events` + `/api/family/overview`, link profile↔user, biodata users, seed_v4 data uji.
+Skrip pengembangan menyiapkan schema dan menjalankan backend lokal. Sesuaikan
+koneksi database untuk lingkungan Anda sebelum menjalankan; jangan memakai
+kredensial development untuk produksi atau menyimpan rahasia di source control.
+
+## 🧱 Teknologi
+
+- **Backend:** Rust, Axum, Tokio, SQLx
+- **Database:** PostgreSQL (`master` dan `user_data`)
+- **Frontend:** HTML, CSS, dan JavaScript pada dashboard, `/app`, dan web client
+- **Data keluarga:** akun `users`, profil `user_profiles`, serta data aktivitas
+  terkait `profile_id`
+
+## 🔐 Keamanan dan batasan
+
+KITA menggunakan hashing password dan mendukung PIN profil, tetapi pemeriksaan
+akses server per akun/profil, pengelolaan rahasia, serta hardening autentikasi
+masih perlu diselesaikan sebelum deployment produksi. SOS dan catatan transaksi
+juga bukan pengganti layanan tanggap darurat atau pemroses pembayaran.
+
+## 🗺️ Rencana pengembangan
+
+Lihat [plan_pengembangan.md](./plan_pengembangan.md) untuk audit implementasi,
+pekerjaan keamanan, aksesibilitas, dan roadmap berikutnya.

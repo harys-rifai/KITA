@@ -9,13 +9,13 @@ lulus uji end-to-end.
 
 | Area | Kondisi saat ini | Kesenjangan utama |
 |---|---|---|
-| Akun & profil | Login/register bcrypt, profil dewasa/anak/lansia, profil keluarga | Registrasi awal sebelumnya hanya membuat satu profil; registrasi tidak atomik |
-| Keluarga | Relasi akun anggota, profil, pohon keluarga, overview dan kegiatan | Template enam anggota belum tersedia; anggota template tidak otomatis punya kredensial login sendiri |
+| Akun & profil | Login/register bcrypt, profil dewasa/anak/lansia, registrasi atomik dengan pilihan template keluarga | Anggota keluarga pada template adalah profil; akun login terpisah belum dibuat otomatis |
+| Keluarga | Relasi akun anggota, profil, template enam profil, pohon keluarga, overview dan kegiatan | Pengelolaan kredensial/login anggota tetap perlu dibuat terpisah |
 | Keuangan | Transaksi, anggaran, ringkasan keluarga, deteksi tagihan, ekspor CSV | Ekspor PDF/Excel dan integrasi pembayaran belum tersedia |
-| Anak & lansia | Jadwal/quest/poin; obat, undo, reminder, SOS | Ringkasan harian otomatis dan notifikasi lintas perangkat belum tersedia |
+| Anak & lansia | Jadwal/quest/poin; obat, undo, reminder; SOS tersedia untuk semua kelompok profil | Monitoring orang tua membaca progres dari data tersimpan; reminder belum memiliki log pengiriman/penyelesaian |
 | Keamanan | Hash password, PIN profil, status perangkat/langganan | JWT/session sungguhan, otorisasi server per akun/profil, dan enkripsi lokal masih menjadi pekerjaan |
 | Sync & media | API push/pull, antrean browser, OCR heuristik, upload | SQLite terenkripsi/offline-first penuh, retry backoff, OCR foto dan object storage belum selesai |
-| Antarmuka | Tiga UI terpisah; web dan `/app` sudah memiliki layout responsif serta ikon | Alur daftar belum menjelaskan paket keluarga/status trial; pola visual belum seragam di semua halaman |
+| Antarmuka | Tiga UI terpisah; web dan `/app` memiliki layout responsif, ikon, monitoring keluarga, dan SOS lintas profil | Pola visual belum seragam di semua halaman; aksesibilitas lintas perangkat perlu pengujian |
 
 ### Temuan operasional
 
@@ -32,7 +32,7 @@ lulus uji end-to-end.
 
 ## Rencana bertahap
 
-### Tahap 1 — Onboarding keluarga (dikerjakan sekarang)
+### Tahap 1 — Onboarding keluarga (fitur terimplementasikan)
 
 - [x] Audit alur daftar, data profil, dan perbedaan tiga antarmuka.
 - [x] Akun baru langsung dapat digunakan dengan status langganan `trial`.
@@ -79,6 +79,23 @@ lulus uji end-to-end.
 - [x] Lansia dapat melihat jadwal obat, mencatat dosis, dan meminta isi ulang tanpa mengubah resep atau stok.
 - [x] Orang tua dapat menandai permintaan isi ulang ditindaklanjuti atau ditolak.
 - [ ] Terapkan otorisasi server berdasarkan sesi; pembatasan antarmuka dan pemeriksaan relasi keluarga belum menggantikan kontrol akses autentikasi yang kuat.
+
+### Tahap 5 — Monitoring keluarga dan SOS lintas profil
+
+- [x] Tampilkan tombol SOS pada profil Dewasa, Anak, dan Lansia; hormati aturan
+  `settings.rules.sos` (default diizinkan).
+- [x] Tampilkan monitoring per profil untuk Task, Schedule, Med, Reminder, dan
+  Rules di web client dan aplikasi `/app`.
+- [x] Gunakan status yang tersedia: `is_completed` untuk task/jadwal, log obat
+  hari ini untuk Med, serta konfigurasi aktif/nonaktif untuk Reminder.
+- [x] Jelaskan bahwa reminder belum menyimpan status pengiriman atau penyelesaian
+  dan SOS hanya menyiapkan tautan berbagi WhatsApp, bukan broadcast otomatis.
+- [x] Perbarui README dengan template enam profil, batas akses kelompok, alur
+  monitoring, SOS, cara menjalankan, dan batasan keamanan.
+- [ ] Uji monitoring dan SOS end-to-end menggunakan data keluarga pada browser
+  desktop dan ponsel.
+- [ ] Tambahkan log pengiriman/konfirmasi reminder agar status monitoring
+  mencerminkan notifikasi yang benar-benar dijalankan.
 
 ## Keputusan produk
 

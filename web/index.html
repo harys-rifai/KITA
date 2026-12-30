@@ -313,7 +313,7 @@ id:{
  'bio.birth':'Tanggal lahir','bio.gender':'Jenis kelamin','bio.job':'Pekerjaan','bio.religion':'Agama','bio.addr':'Alamat','bio.emerg':'Kontak darurat',
  'nav.wallet':'Dompet','w.title':'Dompet Uang Saku','w.sub':'Saldo & mutasi keuanganmu','w.in':'Masuk','w.out':'Keluar','w.balance':'Saldo','w.history':'Riwayat','w.empty':'Belum ada transaksi',
  'w.add':'＋ Catat transaksi','w.kind':'Jenis transaksi','w.income':'Pemasukan','w.buy':'Belanja','w.payment':'Pembayaran tercatat','w.paymentNote':'Hanya catatan, bukan pembayaran atau transfer sungguhan.','w.amount':'Nominal (Rp)','w.detail':'Keterangan','w.category':'Kategori','w.save':'Simpan catatan','w.saved':'Transaksi dicatat',
- 's.refill':'Minta isi ulang','s.refillSent':'Permintaan isi ulang dikirim','s.refillPending':'Permintaan menunggu keluarga','s.refillNote':'Catatan untuk keluarga (opsional)',
+ 's.refill':'Minta isi ulang','s.refillSent':'Permintaan isi ulang disimpan untuk disinkronkan','s.refillPending':'Permintaan menunggu keluarga','s.refillNote':'Catatan untuk keluarga (opsional)',
  'req.title':'Permintaan isi ulang obat','req.empty':'Belum ada permintaan isi ulang','req.profile':'Profil','req.med':'Obat','req.pending':'Menunggu','req.handled':'Ditindaklanjuti','req.rejected':'Ditolak','req.handle':'Tandai ditindaklanjuti','req.reject':'Tolak permintaan','req.syncError':'Permintaan gagal disinkronkan: ',
  'fin.account':'Akun (umum)','fin.for':'Untuk','fin.plan':'Plan','fin.in':'Pemasukan','fin.out':'Pengeluaran','fin.balance':'Saldo','fin.byCat':'Per Kategori','fin.plans':'Rencana Anggaran','fin.planNew':'Rencana Anggaran Baru','fin.planCat':'Kategori','fin.planAmt':'Jumlah rencana (Rp)','fin.planMonth':'Bulan (kosongkan = tiap bulan)','fin.planReq':'Isi kategori & jumlah','fin.familyTitle':'Akumulasi Keuangan Keluarga',
  'grp.child':'Anak SD','grp.senior':'Lansia','grp.adult':'Dewasa',
@@ -382,7 +382,7 @@ en:{
  'bio.birth':'Birth date','bio.gender':'Gender','bio.job':'Occupation','bio.religion':'Religion','bio.addr':'Address','bio.emerg':'Emergency contact',
  'nav.wallet':'Wallet','w.title':'Personal Wallet','w.sub':'Your own balance & transaction history','w.in':'In','w.out':'Out','w.balance':'Balance','w.history':'History','w.empty':'No transactions yet',
  'w.add':'＋ Record transaction','w.kind':'Transaction type','w.income':'Income','w.buy':'Shopping','w.payment':'Payment record','w.paymentNote':'Record only; this does not process a real payment or transfer.','w.amount':'Amount (Rp)','w.detail':'Description','w.category':'Category','w.save':'Save record','w.saved':'Transaction recorded',
- 's.refill':'Request refill','s.refillSent':'Refill request sent','s.refillPending':'Request is awaiting family','s.refillNote':'Note for family (optional)',
+ 's.refill':'Request refill','s.refillSent':'Refill request saved for sync','s.refillPending':'Request is awaiting family','s.refillNote':'Note for family (optional)',
  'req.title':'Medication refill requests','req.empty':'No refill requests yet','req.profile':'Profile','req.med':'Medication','req.pending':'Pending','req.handled':'Handled','req.rejected':'Rejected','req.handle':'Mark handled','req.reject':'Reject request','req.syncError':'Could not sync refill request: ',
  'fin.account':'Account (general)','fin.for':'For','fin.plan':'Plan','fin.in':'Income','fin.out':'Expense','fin.balance':'Balance','fin.byCat':'By Category','fin.plans':'Budget Plans','fin.planNew':'New Budget Plan','fin.planCat':'Category','fin.planAmt':'Planned amount (Rp)','fin.planMonth':'Month (empty = monthly)','fin.planReq':'Fill category & amount','fin.familyTitle':'Family Finance Rollup',
  'grp.child':'Elementary Kid','grp.senior':'Senior','grp.adult':'Adult',
@@ -466,7 +466,14 @@ async function syncNow(){
     const res=u.table==='family_requests'
       ?await post('/api/family/requests/'+u.id+'/status',{user_id:session.user_id,status:u.data.status})
       :await api('/api/crud/'+u.table+'/'+u.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u.data)});
-    if(res&&res.ok!==false)saveQueue(queue().filter(r=>r!==u));
+    if(res&&res.ok!==false){
+      if(u.table==='family_requests'){
+        const row=(DB.family_requests||[]).find(r=>Number(r.id)===Number(u.id));
+        if(row)row.status=u.data.status;
+        if($('refillRequests'))renderFamilyRequests();
+      }
+      saveQueue(queue().filter(r=>r!==u));
+    }
     else if(u.table==='family_requests'&&res)toast(res.error||t('saveFail'),true);
   }
   for(const d of deletes){

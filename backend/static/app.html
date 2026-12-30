@@ -154,14 +154,14 @@ body.mode-senior .mini b{font-size:30px}
     <div class="field"><label>Email</label><input id="aEmail" type="email" placeholder="email@keluarga.id"></div>
     <div class="field" id="regPhoneWrap" class="hidden"><label data-i18n="auth.phone">No. WhatsApp</label><input id="aPhone" placeholder="08xx"></div>
     <div id="regExtra" class="hidden">
-      <div class="field"><label data-i18n="reg.profileName">Nama profil utama</label><input id="regProfileName" maxlength="100" placeholder="Contoh: Ayah"></div>
+      <div class="field"><label data-i18n="reg.profileName">Nama profil utama</label><input id="regProfileName" maxlength="100" placeholder="Contoh: Ayah" oninput="updateFamilyPreview()"></div>
       <div class="family-setup">
         <label class="family-choice"><input id="familyTemplate" type="checkbox" checked onchange="toggleFamilySetup()"><span data-i18n="reg.familyTemplate">Siapkan profil keluarga (6 anggota)</span></label>
         <p class="hint" data-i18n="reg.familyHint">Akun langsung aktif dalam masa trial. Anggota keluarga memakai profil di satu akun.</p>
-        <div id="familyRoleWrap" class="family-role field"><label data-i18n="reg.primaryRole">Profil utama saya</label><select id="familyRole"><option value="father" data-i18n="reg.father">Ayah</option><option value="mother" data-i18n="reg.mother">Ibu</option></select></div>
+        <div id="familyRoleWrap" class="family-role field"><label data-i18n="reg.primaryRole">Profil utama saya</label><select id="familyRole" onchange="updateFamilyPreview()"><option value="father" data-i18n="reg.father">Ayah</option><option value="mother" data-i18n="reg.mother">Ibu</option></select></div>
         <div id="familyRoster" class="family-roster">
-          <div class="family-member"><span class="member-icon">👨</span><span data-i18n="reg.father">Ayah</span></div>
-          <div class="family-member"><span class="member-icon">👩</span><span data-i18n="reg.mother">Ibu</span></div>
+          <div class="family-member"><span id="primaryRoleIcon" class="member-icon">👨</span><span id="primaryRoleLabel" data-i18n="reg.father">Ayah</span></div>
+          <div class="family-member"><span id="otherRoleIcon" class="member-icon">👩</span><span id="otherRoleLabel" data-i18n="reg.mother">Ibu</span></div>
           <div class="family-member"><span class="member-icon">👦</span><span data-i18n="reg.son1">Anak laki-laki 1</span></div>
           <div class="family-member"><span class="member-icon">👦</span><span data-i18n="reg.son2">Anak laki-laki 2</span></div>
           <div class="family-member"><span class="member-icon">👴</span><span data-i18n="reg.grandpa">Kakek</span></div>
@@ -352,6 +352,7 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n-html]').forEach(e=>e.innerHTML=t(e.dataset.i18nHtml));
   document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
   const lb=$('langBtn');if(lb)lb.textContent=LANG==='id'?'EN':'ID';
+  if($('familyRole'))updateFamilyPreview();
 }
 function toggleLang(){LANG=LANG==='id'?'en':'id';localStorage.setItem('kita_lang',LANG);applyI18n();if(profile){buildNav();render()}}
 
@@ -392,7 +393,8 @@ window.addEventListener('offline',updateSyncDot);
 /* ================= AUTH & PROFILE ================= */
 let authMode='login';
 function toggleFamilySetup(){const enabled=$('familyTemplate').checked;$('familyRoleWrap').classList.toggle('hidden',!enabled);$('familyRoster').classList.toggle('hidden',!enabled)}
-function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');$('regExtra').classList.toggle('hidden',m!=='reg');}
+function updateFamilyPreview(){const father=$('familyRole').value==='father';const primary=$('regProfileName').value.trim();$('primaryRoleIcon').textContent=father?'👨':'👩';$('primaryRoleLabel').textContent=primary||t(father?'reg.father':'reg.mother');$('otherRoleIcon').textContent=father?'👩':'👨';$('otherRoleLabel').textContent=t(father?'reg.mother':'reg.father')}
+function authTab(m){authMode=m;$('tabLogin').className=m==='login'?'on':'';$('tabReg').className=m==='reg'?'on':'';$('regPhoneWrap').classList.toggle('hidden',m!=='reg');$('regExtra').classList.toggle('hidden',m!=='reg');if(m==='reg')updateFamilyPreview();}
 async function doAuth(){
   $('authErr').textContent='';
   const email=$('aEmail').value.trim(),pass=$('aPass').value,phone=$('aPhone').value;

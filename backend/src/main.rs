@@ -317,7 +317,7 @@ async fn list_notify(axum::extract::State(s): axum::extract::State<Arc<AppState>
 
 async fn list_config(axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
     let rows = sqlx::query!("SELECT id, config_key, config_value FROM master.app_config").fetch_all(&s.pool).await.unwrap();
-    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"key":r.config_key,"value":r.config_value.to_string()})).collect();
+    let v: Vec<_> = rows.iter().map(|r| serde_json::json!({"id":r.id,"key":r.config_key,"value":r.config_value})).collect();
     Json(serde_json::json!(v))
 }
 

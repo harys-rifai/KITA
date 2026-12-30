@@ -3,12 +3,7 @@ set -e
 
 # Ensure cargo is on PATH (Windows/MSYS2 environments may not source profiles)
 if ! command -v cargo >/dev/null 2>&1; then
-    for cargo_path in \
-        "$HOME/.cargo/bin" \
-        "/c/Users/$USER/.cargo/bin" \
-        "/c/Users/cahya/.cargo/bin" \
-        "/usr/local/cargo/bin" \
-    ; do
+    for cargo_path in "$HOME/.cargo/bin" "/c/Users/$USER/.cargo/bin" "/c/Users/cahya/.cargo/bin" "/usr/local/cargo/bin"; do
         if [ -x "$cargo_path/cargo" ]; then
             export PATH="$cargo_path:$PATH"
             break
@@ -26,12 +21,7 @@ cd "$SCRIPT_DIR"
 
 # Detect psql
 PSQL=""
-for psql_path in \
-    "/c/Program Files/PostgreSQL/18/bin/psql.exe" \
-    "/c/Program Files/PostgreSQL/17/bin/psql.exe" \
-    "/c/Program Files/PostgreSQL/16/bin/psql.exe" \
-    "/usr/bin/psql" \
-; do
+for psql_path in "/c/Program Files/PostgreSQL/18/bin/psql.exe" "/c/Program Files/PostgreSQL/17/bin/psql.exe" "/c/Program Files/PostgreSQL/16/bin/psql.exe" "/usr/bin/psql"; do
     if [ -x "$psql_path" ]; then
         PSQL="$psql_path"
         break
@@ -64,32 +54,44 @@ fi
 sleep 1
 
 # ---------------------------------------------------------
-# Database setup: schema -> migrations -> seed
+# Database setup: auto-create database, schema, tables, seed
 # ---------------------------------------------------------
 echo "============================================================"
 echo " Setting up database"
 echo "------------------------------------------------------------"
 
-# 1. Apply schema (creates master and user_data schemas + all tables)
+# 1. Auto-create database if it doesn't exist
+DB_EXISTS=$("$PSQL" -h localhost -p 5006 -U postgres -d postgres -t -A -c "SELECT 1 FROM pg_database WHERE datname='db_assistant';" 2>/dev/null | tr -d ' ')
+if [ "$DB_EXISTS" != "1" ]; then
+    echo "Creating database db_assistant..."
+    "$PSQL" -h localhost -p 5006 -U postgres -d postgres -c "CREATE DATABASE db_assistant;" >/dev/null 2>&1 || true
+fi
+
+# 2. Apply schema (creates master and user_data schemas + all tables) - idempotent
 echo "Applying schema_clean.sql..."
 "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/schema_clean.sql" >/dev/null 2>&1 || true
 
-# 2. Apply migrations (in order)
+# 3. Apply migrations (in order) - idempotent
 for mig in "$SCRIPT_DIR"/scripts/migration_v*.sql; do
     [ -f "$mig" ] || continue
     echo "Applying $(basename "$mig")..."
     "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$mig" >/dev/null 2>&1 || true
 done
 
-# 2b. Apply complete migration (missing tables/views referenced by Rust code)
+# 3b. Apply complete migration (missing tables/views referenced by Rust code)
 if [ -f "$SCRIPT_DIR/scripts/migration_complete.sql" ]; then
     echo "Applying migration_complete.sql..."
     "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/migration_complete.sql" >/dev/null 2>&1 || true
 fi
 
-# 3. Seed demo data
-echo "Seeding seed_v2.sql..."
-"$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/seed_v2.sql" >/dev/null 2>&1 || true
+# 5. Seed demo data only if tables are empty
+SEED_CHECK=$("$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -t -A -c "SELECT count(*) FROM master.users;" 2>/dev/null | tr -d ' ')
+if [ "$SEED_CHECK" = "0" ] || [ -z "$SEED_CHECK" ]; then
+    echo "Seeding seed_v2.sql (first time)..."
+    "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/seed_v2.sql" >/dev/null 2>&1 || true
+else
+    echo "Seed data already exists, skipping seed_v2.sql..."
+fi
 
 # Verify tables exist
 TABLE_COUNT=$("$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -t -A -c "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('master','user_data');" 2>/dev/null | tr -d ' ')
@@ -99,11 +101,14 @@ echo "============================================================"
 echo " Starting backend server"
 echo "------------------------------------------------------------"
 
-# Build backend (suppress output; sqlx prepare may be needed for query macros)
-cargo build -p backend >/dev/null 2>&1 || true
+# Build backend
+echo "Building backend..."
+cargo build -p backend >/dev/null 2>&1 || { echo "Build failed, check logs"; cargo build -p backend; exit 1; }
 
 mkdir -p logs
 cd "$SCRIPT_DIR" && ./target/debug/backend > logs/backend.log 2>&1 &
 echo $! > logs/backend.pid
 
 echo "Backend started (PID: $(cat logs/backend.pid))"
+echo "Backend is running at: http://localhost:${PORT}"
+echo "Web client at: http://localhost:8070"

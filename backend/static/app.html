@@ -25,6 +25,9 @@ h1{font-size:28px;font-weight:800}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 22px;border-radius:14px;
   background:var(--brand);color:#fff;font-weight:700;font-size:16px;width:100%;transition:transform .1s}
 .btn:active{transform:scale(.97)}
+.hold-delete{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.hold-delete::after{content:'';position:absolute;left:0;bottom:0;width:100%;height:3px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform 1.2s linear;pointer-events:none;opacity:.7}
+.hold-delete.is-holding::after{transform:scaleX(1)}
 .btn.ghost{background:transparent;color:var(--brand);border:2px solid var(--brand)}
 .btn.danger{background:var(--bad)}
 .btn.small{padding:9px 14px;font-size:13px;width:auto}
@@ -241,8 +244,8 @@ id:{
  'reg.profileName':'Nama profil utama','reg.familyTemplate':'Siapkan profil keluarga (6 anggota)','reg.familyHint':'Akun langsung aktif dalam masa trial. Anggota keluarga memakai profil di satu akun.','reg.primaryRole':'Profil utama saya','reg.father':'Ayah','reg.mother':'Ibu','reg.son1':'Anak laki-laki 1','reg.son2':'Anak laki-laki 2','reg.grandpa':'Kakek','reg.grandma':'Nenek',
  'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar',
- 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan','saveFail':'Gagal menyimpan',
- 'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?','m.deleted':'Data dihapus',
+ 'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan','saveFail':'Gagal menyimpan','delFail':'Gagal menghapus',
+ 'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?','delete.hold':'Tekan dan tahan untuk menghapus','m.deleted':'Data dihapus',
  'np.user':'Username login','np.userPh':'kosongkan = otomatis','np.mpass':'Password login','np.passPh':'kosongkan = dibuatkan',
  'np.link':'Akun User','np.linkNone':'— Tidak tertaut —','np.linkNew':'＋ Buat user baru (username/password di bawah)',
  'ov.title':'Ringkasan Keluarga','ov.profiles':'Profil','ov.members':'User anggota','ov.meds':'Obat hari ini','ov.tasks':'Tugas pending','ov.finance':'Keuangan bulan ini','ov.events':'Kegiatan mendatang',
@@ -300,8 +303,8 @@ en:{
  'reg.profileName':'Main profile name','reg.familyTemplate':'Set up family profiles (6 members)','reg.familyHint':'Your account is ready to use on trial. Family members share profiles in one account.','reg.primaryRole':'My main profile','reg.father':'Father','reg.mother':'Mother','reg.son1':'Son 1','reg.son2':'Son 2','reg.grandpa':'Grandfather','reg.grandma':'Grandmother',
  'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out',
- 'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved','saveFail':'Failed to save',
- 'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?','m.deleted':'Data deleted',
+ 'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved','saveFail':'Failed to save','delFail':'Failed to delete',
+ 'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?','delete.hold':'Press and hold to delete','m.deleted':'Data deleted',
  'np.user':'Login username','np.userPh':'empty = auto','np.mpass':'Login password','np.passPh':'empty = generated',
  'np.link':'User account','np.linkNone':'— Not linked —','np.linkNew':'+ Create new user (username/password below)',
  'ov.title':'Family Overview','ov.profiles':'Profiles','ov.members':'Member users','ov.meds':'Meds today','ov.tasks':'Pending tasks','ov.finance':'This month','ov.events':'Upcoming events',
@@ -494,18 +497,57 @@ async function manageProfiles(){
     <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${p.profile_name||lbl(p.age_group)}</div>
     <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒':''}${p.linked_user_id?' · 🔗 '+mname(p.linked_user_id):''}</div></div>
     <button class="btn ghost small" onclick="editProfileById(${p.id})">${t('pm.edit')}</button>
-    <button class="btn ghost small" onclick="delProfile(${p.id})" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
+    <button class="btn ghost small hold-delete" data-hold-delete data-delete-action="profile" data-delete-id="${p.id}" title="${t('delete.hold')}" aria-label="${t('pm.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
   openModal(`<h2 style="margin-bottom:6px">${t('pm.title')}</h2>
     <p class="sub" style="margin-bottom:8px">${t('pm.hint')}</p>
     ${rows||'<p class="sub">'+t('picker.empty')+'</p>'}
     <button class="btn" style="margin-top:14px" onclick="profileForm(null)">${t('np.add')}</button>`);
 }
 async function delProfile(id){
-  if(!confirm(t('pm.delConfirm')))return;
   const r=await api('/api/crud/user_profiles/'+id,{method:'DELETE'});
   if(r&&(r.ok||r.ok===undefined)){showPicker();toast(t('m.deleted'));}
-  else toast(t('saveFail'),true);
+  else toast(t('delFail'),true);
 }
+const DELETE_HOLD_MS=1200;
+let deleteHoldTimer=null,deleteHoldButton=null;
+function getDeleteButton(target){return target instanceof Element?target.closest('[data-hold-delete]'):null}
+function cancelDeleteHold(){
+  if(deleteHoldTimer!==null)clearTimeout(deleteHoldTimer);
+  if(deleteHoldButton)deleteHoldButton.classList.remove('is-holding');
+  deleteHoldTimer=null;deleteHoldButton=null;
+}
+function startDeleteHold(event){
+  const keyboard=event.type==='keydown';
+  if(keyboard&&(![' ','Enter'].includes(event.key)||event.repeat))return;
+  if(!keyboard&&event.button!==0)return;
+  const button=getDeleteButton(event.target);
+  if(!button||button.disabled)return;
+  cancelDeleteHold();
+  if(keyboard)event.preventDefault();
+  deleteHoldButton=button;button.classList.add('is-holding');
+  deleteHoldTimer=setTimeout(()=>{
+    const target=deleteHoldButton;
+    deleteHoldTimer=null;deleteHoldButton=null;
+    if(!target)return;
+    target.classList.remove('is-holding');
+    if(target.isConnected&&target.dataset.deleteAction==='profile')
+      delProfile(Number(target.dataset.deleteId));
+  },DELETE_HOLD_MS);
+}
+document.addEventListener('pointerdown',startDeleteHold);
+document.addEventListener('keydown',startDeleteHold);
+document.addEventListener('pointerup',cancelDeleteHold);
+document.addEventListener('pointercancel',cancelDeleteHold);
+document.addEventListener('keyup',event=>{if(event.key===' '||event.key==='Enter')cancelDeleteHold()});
+document.addEventListener('pointerout',event=>{
+  if(deleteHoldButton&&getDeleteButton(event.target)===deleteHoldButton&&
+      (!event.relatedTarget||!deleteHoldButton.contains(event.relatedTarget)))cancelDeleteHold();
+});
+document.addEventListener('focusout',event=>{
+  if(deleteHoldButton&&(event.target===deleteHoldButton||deleteHoldButton.contains(event.target)))cancelDeleteHold();
+});
+document.addEventListener('contextmenu',event=>{if(getDeleteButton(event.target))event.preventDefault()});
+window.addEventListener('blur',cancelDeleteHold);
 /* ---- password ---- */
 function openForgot(){
   openModal(`<h2 style="margin-bottom:14px">${t('pw.titleF')}</h2>

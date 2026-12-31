@@ -36,6 +36,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand)}
 .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);width:auto}
 .btn.sm{padding:7px 12px;font-size:12.5px;width:auto;border-radius:8px}
 .btn.danger{background:var(--bad)}
+.hold-delete{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.hold-delete::after{content:'';position:absolute;left:0;bottom:0;width:100%;height:3px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform 1.2s linear;pointer-events:none;opacity:.7}
+.hold-delete.is-holding::after{transform:scaleX(1)}
 .auth-err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
 .family-setup{padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8fafc;margin:4px 0 16px}
 .family-choice{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:700;line-height:1.45}
@@ -291,7 +294,8 @@ id:{
  'auth.title':'Masuk / Daftar','auth.sub':'Keluarga, keuangan & kesehatan dalam satu tempat',
  'auth.tabLogin':'Masuk','auth.tabReg':'Daftar','auth.email':'Email','auth.pass':'Password','auth.phone':'No. WhatsApp','auth.passPh':'Minimal 4 karakter','auth.next':'Lanjut',
  'reg.profileName':'Nama profil utama','reg.familyTemplate':'Siapkan profil keluarga (6 anggota)','reg.familyHint':'Akun langsung aktif dalam masa trial. Anggota keluarga memakai profil di satu akun.','reg.primaryRole':'Profil utama saya','reg.father':'Ayah','reg.mother':'Ibu','reg.son1':'Anak laki-laki 1','reg.son2':'Anak laki-laki 2','reg.grandpa':'Kakek','reg.grandma':'Nenek',
- 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter',
+ 'auth.errReg':'Gagal daftar','auth.errLogin':'Login gagal','auth.errFill':'Isi email & password','auth.errShort':'Password min 4 karakter','auth.errConnection':'Server login tidak dapat dijangkau. Coba lagi nanti.',
+ 'delete.hold':'Tekan dan tahan untuk menghapus',
  'picker.title':'Siapa yang menggunakan KITA?','picker.sub':'Pilih profil untuk menyesuaikan tampilan','picker.logout':'← Keluar','picker.empty':'Belum ada profil. Daftar dulu untuk membuat profil.',
  'np.add':'＋ Tambah Profil','np.title':'Profil Baru','np.edit':'Edit Profil','np.name':'Nama profil','np.mode':'Mode','np.pin':'PIN (opsional, 4 digit)','np.nameReq':'Isi nama profil','np.done':'Profil disimpan',
  'pm.manage':'⚙️ Kelola Profil','pm.title':'Kelola Profil Keluarga','pm.hint':'Profil anak & lansia dibuat di sini oleh orang tua.','pm.edit':'Ubah','pm.del':'Hapus','pm.delConfirm':'Hapus profil ini?',
@@ -363,7 +367,8 @@ en:{
  'auth.title':'Sign in / Register','auth.sub':'Family, finance & health in one place',
  'auth.tabLogin':'Sign in','auth.tabReg':'Register','auth.email':'Email','auth.pass':'Password','auth.phone':'WhatsApp no.','auth.passPh':'Min 4 characters','auth.next':'Continue',
  'reg.profileName':'Main profile name','reg.familyTemplate':'Set up family profiles (6 members)','reg.familyHint':'Your account is ready to use on trial. Family members share profiles in one account.','reg.primaryRole':'My main profile','reg.father':'Father','reg.mother':'Mother','reg.son1':'Son 1','reg.son2':'Son 2','reg.grandpa':'Grandfather','reg.grandma':'Grandmother',
- 'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters',
+ 'auth.errReg':'Registration failed','auth.errLogin':'Login failed','auth.errFill':'Enter email & password','auth.errShort':'Password min 4 characters','auth.errConnection':'Login server is unreachable. Please try again later.',
+ 'delete.hold':'Press and hold to delete',
  'picker.title':"Who's using KITA?",'picker.sub':'Pick a profile to customize the app','picker.logout':'← Sign out','picker.empty':'No profiles yet. Register first to create one.',
  'np.add':'＋ Add Profile','np.title':'New Profile','np.edit':'Edit Profile','np.name':'Profile name','np.mode':'Mode','np.pin':'PIN (optional, 4 digits)','np.nameReq':'Enter a profile name','np.done':'Profile saved',
  'pm.manage':'⚙️ Manage Profiles','pm.title':'Family Profiles','pm.hint':'Child & senior profiles are created here by the parent.','pm.edit':'Edit','pm.del':'Delete','pm.delConfirm':'Delete this profile?',
@@ -506,10 +511,12 @@ async function doAuth(){
       family_template:$('familyTemplate').checked,primary_role:$('familyRole').value,
       birth_date:$('aBirth').value||null,gender:$('aGender').value||null,occupation:$('aJob').value||null,
       religion:$('aReligion').value||null,address:$('aAddr').value||null,emergency_contact:$('aEmerg').value||null});
+    if(!r){$('authErr').textContent=t('auth.errConnection');return}
     if(r.ok){session={user_id:r.id,email};S.set('kita_session',session);showPicker();}
     else $('authErr').textContent=r.error||t('auth.errReg');
   }else{
     const r=await post('/api/login',{email,password:pass});
+    if(!r){$('authErr').textContent=t('auth.errConnection');return}
     if(r.ok){session={user_id:r.user_id,email};S.set('kita_session',session);showPicker();}
     else $('authErr').textContent=r.error||t('auth.errLogin');
   }
@@ -608,14 +615,13 @@ async function manageProfiles(){
     <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${p.profile_name||lbl(p.age_group)}</div>
     <div style="font-size:12px;color:var(--mut)">${lbl(p.age_group)}${p.pin_security?' · 🔒 PIN':''}${p.linked_user_id?' · 🔗 '+mname(p.linked_user_id):''}</div></div>
     <button class="btn ghost sm" onclick="editProfileById(${p.id})">${t('pm.edit')}</button>
-    <button class="btn ghost sm" onclick="delProfile(${p.id})" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
+    <button class="btn ghost sm hold-delete" data-hold-delete data-delete-action="profile" data-delete-id="${p.id}" title="${t('delete.hold')}" aria-label="${t('pm.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('pm.del')}</button></div>`).join('');
   openModal(`<h2>${t('pm.title')}</h2>
     <p class="sub" style="margin-bottom:8px">${t('pm.hint')}</p>
     ${rows||'<p class="sub">'+t('picker.empty')+'</p>'}
     <div class="actions"><button class="btn" onclick="profileForm(null)">${t('np.add')}</button><button class="btn ghost" onclick="closeModal()">${t('m.close')}</button></div>`);
 }
 async function delProfile(id){
-  if(!confirm(t('pm.delConfirm')))return;
   const r=await api('/api/crud/user_profiles/'+id,{method:'DELETE'});
   if(r&&(r.ok||r.ok===undefined)){DB._profiles=(await api('/api/crud/user_profiles')||[]);showPicker();toast(t('m.deleted'));}
   else toast(t('delFail'),true);
@@ -804,11 +810,10 @@ function rowTx(r,compact){
       <span>${esc((r.transaction_date||'').slice(0,10))} • ${txTypePill(r.transaction_type)}</span></div>
     <div class="amt ${inc?'in':'out'}">${inc?'+':'−'}${fmt(r.amount)}</div>
     ${compact||isTmp(r)?'':`<button class="btn ghost sm" onclick="openTxModal(${r.id})">${t('a.edit')}</button>
-    <button class="btn ghost sm" style="color:var(--bad)" onclick="delTx(${r.id})">${t('a.del')}</button>`}
+    <button class="btn ghost sm hold-delete" data-hold-delete data-delete-action="transaction" data-delete-id="${r.id}" title="${t('delete.hold')}" aria-label="${t('a.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('a.del')}</button>`}
   </div>`;
 }
 function delTx(id){
-  if(!confirm(t('m.delConfirm')))return;
   const row=DB.transactions.find(r=>r.id===id);
   if(!row)return;
   // optimistic remove
@@ -850,7 +855,7 @@ function renderAdFin(){
       <td>${esc(r.category||'—')}</td><td>${txTypePill(r.transaction_type)}</td>
       <td style="text-align:right;font-weight:800" class="${r.transaction_type==='income'?'amt in':'amt out'}">${fmt(r.amount)}</td>
       <td style="white-space:nowrap">${isTmp(r)?'':`<button class="btn ghost sm" onclick="openTxModal(${r.id})">${t('a.edit')}</button>
-      <button class="btn ghost sm" style="color:var(--bad)" onclick="delTx(${r.id})">${t('a.del')}</button>`}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty" style="border:none">${t('a.noTx')}</div></td></tr>`}
+      <button class="btn ghost sm hold-delete" data-hold-delete data-delete-action="transaction" data-delete-id="${r.id}" title="${t('delete.hold')}" aria-label="${t('a.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('a.del')}</button>`}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty" style="border:none">${t('a.noTx')}</div></td></tr>`}
     </tbody></table>
     <div class="pager">
       <button onclick="PAGE_TX=Math.max(1,PAGE_TX-1);renderAdFin()" ${PAGE_TX<=1?'disabled':''}>←</button>
@@ -871,7 +876,7 @@ function loadFinSummary(profileFilter){
         <div class="tx"><b>${esc(pl.category)} <span style="font-weight:500;color:var(--mut);font-size:11px">${pl.profile_id?esc(profName(pl.profile_id)):t('fin.account')}</span></b>
         <div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${over?'var(--bad)':'var(--ok)'}"></i></div>
         <span style="font-size:11px;color:var(--mut)">${fmt(pl.actual)} / ${fmt(pl.planned)}${over?' ⚠️':''}</span></div>
-        <div style="display:flex;gap:4px"><button class="btn ghost sm" onclick="editPlan(${pl.id})">${t('a.edit')}</button><button class="btn ghost sm" style="color:var(--bad)" onclick="delPlan(${pl.id})">✕</button></div></div>`;
+        <div style="display:flex;gap:4px"><button class="btn ghost sm" onclick="editPlan(${pl.id})">${t('a.edit')}</button><button class="btn ghost sm hold-delete" data-hold-delete data-delete-action="plan" data-delete-id="${pl.id}" title="${t('delete.hold')}" aria-label="${t('a.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('a.del')}</button></div></div>`;
     }).join('');
     box.innerHTML=planHtml?`<div class="sec" style="margin-top:0">${t('fin.plans')}</div>${planHtml}`:`<div class="empty" style="padding:12px">${t('rep.noReports')}</div>`;
   });
@@ -906,7 +911,6 @@ async function savePlan(id){
   else toast(t('saveFail'),true);
 }
 async function delPlan(id){
-  if(!confirm(t('pm.delConfirm')))return;
   const r=await api('/api/crud/finance_plans/'+id,{method:'DELETE'});
   if(r&&(r.ok||r.ok===undefined)){loadData();toast(t('m.deleted'));}
   else toast(t('delFail'),true);
@@ -1084,7 +1088,7 @@ function evRow(e){
     <div class="tx"><b>${esc(e.title)}</b><span>${esc((e.event_date||'').slice(0,10))}${e.start_time?' • '+esc(String(e.start_time).slice(0,5)):''}${e.location?' • '+esc(e.location):''}</span></div>
     <div style="text-align:right"><b>${fmt(e.cost)}</b><div style="margin-top:3px"><span class="pill ${pill}">${t('st.'+e.status)}</span></div></div>
     <button class="btn ghost sm" onclick="eventFormById(${e.id})">${t('ev.edit')}</button>
-    <button class="btn ghost sm" onclick="delEvent(${e.id})" style="color:var(--bad)">${t('ev.del')}</button></div>`;
+    <button class="btn ghost sm hold-delete" data-hold-delete data-delete-action="event" data-delete-id="${e.id}" title="${t('delete.hold')}" aria-label="${t('ev.del')}. ${t('delete.hold')}" style="color:var(--bad)">${t('ev.del')}</button></div>`;
 }
 async function loadEvents(){
   const evs=((await api('/api/crud/family_events'))||[]).filter(e=>Number(e.user_id)===Number(session.user_id)||(e.participant_profile_ids||[]).some(id=>Number(id)===Number(profile&&profile.id))).sort((a,b)=>(a.event_date||'').localeCompare(b.event_date||''));
@@ -1128,7 +1132,11 @@ async function saveEvent(id){
   if(r&&(r.ok||r.ok!==false)){closeModal();loadEvents();toast(t('np.done'));}
   else toast(t('saveFail'),true);
 }
-async function delEvent(id){if(!confirm(t('ev.delConfirm')))return;await api('/api/crud/family_events/'+id,{method:'DELETE'});loadEvents();toast(t('m.deleted'));}
+async function delEvent(id){
+  const r=await api('/api/crud/family_events/'+id,{method:'DELETE'});
+  if(r&&(r.ok||r.ok===undefined)){loadEvents();toast(t('m.deleted'))}
+  else toast(t('delFail'),true);
+}
 /* ---- family management: parent creates tasks/schedules/meds/reminders & rules ---- */
 const FAM_FORMS={
   task:{table:'todo_tasks',title:'fam.task',fields:[
@@ -1510,6 +1518,50 @@ function toast(msg,err){
   el.style.borderLeftColor=err?'var(--bad)':'var(--ok)';el.textContent=msg;
   $('toastRoot').appendChild(el);setTimeout(()=>el.remove(),3500);
 }
+const DELETE_HOLD_MS=1200;
+let deleteHoldTimer=null,deleteHoldButton=null;
+function getDeleteButton(target){return target instanceof Element?target.closest('[data-hold-delete]'):null}
+function cancelDeleteHold(){
+  if(deleteHoldTimer!==null)clearTimeout(deleteHoldTimer);
+  if(deleteHoldButton)deleteHoldButton.classList.remove('is-holding');
+  deleteHoldTimer=null;deleteHoldButton=null;
+}
+function startDeleteHold(event){
+  const keyboard=event.type==='keydown';
+  if(keyboard&&(![' ','Enter'].includes(event.key)||event.repeat))return;
+  if(!keyboard&&event.button!==0)return;
+  const button=getDeleteButton(event.target);
+  if(!button||button.disabled)return;
+  cancelDeleteHold();
+  if(keyboard)event.preventDefault();
+  deleteHoldButton=button;button.classList.add('is-holding');
+  deleteHoldTimer=setTimeout(()=>{
+    const target=deleteHoldButton;
+    deleteHoldTimer=null;deleteHoldButton=null;
+    if(!target)return;
+    target.classList.remove('is-holding');
+    if(!target.isConnected)return;
+    const id=Number(target.dataset.deleteId);
+    if(target.dataset.deleteAction==='profile')delProfile(id);
+    else if(target.dataset.deleteAction==='transaction')delTx(id);
+    else if(target.dataset.deleteAction==='plan')delPlan(id);
+    else if(target.dataset.deleteAction==='event')delEvent(id);
+  },DELETE_HOLD_MS);
+}
+document.addEventListener('pointerdown',startDeleteHold);
+document.addEventListener('keydown',startDeleteHold);
+document.addEventListener('pointerup',cancelDeleteHold);
+document.addEventListener('pointercancel',cancelDeleteHold);
+document.addEventListener('keyup',event=>{if(event.key===' '||event.key==='Enter')cancelDeleteHold()});
+document.addEventListener('pointerout',event=>{
+  if(deleteHoldButton&&getDeleteButton(event.target)===deleteHoldButton&&
+      (!event.relatedTarget||!deleteHoldButton.contains(event.relatedTarget)))cancelDeleteHold();
+});
+document.addEventListener('focusout',event=>{
+  if(deleteHoldButton&&(event.target===deleteHoldButton||deleteHoldButton.contains(event.target)))cancelDeleteHold();
+});
+document.addEventListener('contextmenu',event=>{if(getDeleteButton(event.target))event.preventDefault()});
+window.addEventListener('blur',cancelDeleteHold);
 function showUndo(msg,fn){
   $('undoRoot').innerHTML=`<div class="undo-bar"><span>↩️ ${msg}</span><span id="undoCount">5</span><button onclick="undoAction()">${t('s.undo')}</button></div>`;
   window._undoFn=fn;let c=5;const iv=setInterval(()=>{c--;const e=$('undoCount');if(e)e.textContent=c;if(c<=0){clearInterval(iv);$('undoRoot').innerHTML='';window._undoFn=null}},1000);

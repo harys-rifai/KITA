@@ -128,6 +128,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .btn-danger{background:#fef2f2;color:#dc2626;border-color:#fecaca}
 .btn-danger:hover{background:#fee2e2}
 body.dark .btn-danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3);color:#f87171}
+.hold-delete{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.hold-delete::after{content:'';position:absolute;left:0;bottom:0;width:100%;height:3px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform 1.2s linear;pointer-events:none;opacity:.7}
+.hold-delete.is-holding::after{transform:scaleX(1)}
 .btn-sm{padding:6px 11px;font-size:12px}
 .btn-ghost{background:transparent;color:var(--muted)}
 .btn-ghost:hover{background:var(--surface-2);color:var(--text)}
@@ -561,7 +564,7 @@ id:{
  'pg.backend_versions.t':'Versi Backend','pg.backend_versions.s':'Riwayat rilis backend','pg.backend_versions.add':'Tambah Versi',
  'edit':'Edit','add':'Tambah','save':'Simpan','cancel':'Batal','del':'Hapus','actions':'Aksi',
  'empty':'Belum ada data','saved':'Data berhasil disimpan','deleted':'Data berhasil dihapus',
- 'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?','required':'Field bertanda * wajib diisi',
+ 'saveFail':'Gagal menyimpan','delFail':'Gagal menghapus data','delConfirm':'Hapus data ini?','holdToDelete':'Tekan dan tahan untuk menghapus','required':'Field bertanda * wajib diisi',
  'pw.resetBtn':'Reset Password','pw.title':'Reset Password User','pw.new':'Password Baru','pw.submit':'Reset','pw.err':'Isi email & password baru (min 4)','pw.done':'Password berhasil direset','pw.fail':'Reset gagal',
  'notif':'Notifikasi & Alerts','noNotif':'Tidak ada notifikasi','notifDef':'Notifikasi',
  'loginFail':'Login gagal','serverDown':'Server tidak tersedia. Jalankan backend.',
@@ -603,7 +606,7 @@ en:{
  'pg.backend_versions.t':'Backend Versions','pg.backend_versions.s':'Backend release history','pg.backend_versions.add':'Add Version',
  'edit':'Edit','add':'Add','save':'Save','cancel':'Cancel','del':'Delete','actions':'Actions',
  'empty':'No data yet','saved':'Data saved successfully','deleted':'Data deleted successfully',
- 'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?','required':'Fields marked * are required',
+ 'saveFail':'Failed to save','delFail':'Failed to delete','delConfirm':'Delete this record?','holdToDelete':'Press and hold to delete','required':'Fields marked * are required',
  'pw.resetBtn':'Reset Password','pw.title':'Reset User Password','pw.new':'New Password','pw.submit':'Reset','pw.err':'Enter email & new password (min 4)','pw.done':'Password reset successfully','pw.fail':'Reset failed',
  'notif':'Notifications & Alerts','noNotif':'No notifications','notifDef':'Notification',
  'loginFail':'Login failed','serverDown':'Server unavailable. Start the backend.',
@@ -841,7 +844,7 @@ function tableHtml(rows, prefix) {
     h += '<td class="actions-cell" style="text-align:right">'+
       (canEdit ?
         '<button class="btn btn-sm btn-outline" onclick="openModal(\''+prefix+'\','+r.id+')">'+icon('i-edit')+'Edit</button>'+
-        '<button class="btn btn-sm btn-danger" onclick="delRow(\''+prefix+'\','+JSON.stringify(r.id)+')">'+icon('i-trash')+'Hapus</button>'
+        '<button class="btn btn-sm btn-danger hold-delete" data-hold-delete data-delete-action="row" data-delete-table="'+escapeHtml(prefix)+'" data-delete-id="'+escapeHtml(r.id)+'" title="'+escapeHtml(t('holdToDelete'))+'" aria-label="'+escapeHtml(t('del')+'. '+t('holdToDelete'))+'">'+icon('i-trash')+t('del')+'</button>'
       : '')+
       '</td></tr>';
   });
@@ -974,11 +977,52 @@ async function refreshAfterMutation(table) {
 }
 
 async function delRow(table, id) {
-  if (!confirm(t('delConfirm'))) return;
   const res = await api('/api/crud/' + table + '/' + id, { method: 'DELETE' });
-  if (res && res.ok !== false) toast(t('deleted')); else toast(t('delFail'), true);
-  refreshAfterMutation(table);
+  if (!res || res.ok === false) { toast(t('delFail'), true); return; }
+  toast(t('deleted'));
+  await refreshAfterMutation(table);
 }
+
+const DELETE_HOLD_MS=1200;
+let deleteHoldTimer=null,deleteHoldButton=null;
+function getDeleteButton(target){return target instanceof Element?target.closest('[data-hold-delete]'):null}
+function cancelDeleteHold(){
+  if(deleteHoldTimer!==null)clearTimeout(deleteHoldTimer);
+  if(deleteHoldButton)deleteHoldButton.classList.remove('is-holding');
+  deleteHoldTimer=null;deleteHoldButton=null;
+}
+function startDeleteHold(event){
+  const keyboard=event.type==='keydown';
+  if(keyboard&&(![' ','Enter'].includes(event.key)||event.repeat))return;
+  if(!keyboard&&event.button!==0)return;
+  const button=getDeleteButton(event.target);
+  if(!button||button.disabled)return;
+  cancelDeleteHold();
+  if(keyboard)event.preventDefault();
+  deleteHoldButton=button;button.classList.add('is-holding');
+  deleteHoldTimer=setTimeout(()=>{
+    const target=deleteHoldButton;
+    deleteHoldTimer=null;deleteHoldButton=null;
+    if(!target)return;
+    target.classList.remove('is-holding');
+    if(target.isConnected&&target.dataset.deleteAction==='row')
+      delRow(target.dataset.deleteTable,target.dataset.deleteId);
+  },DELETE_HOLD_MS);
+}
+document.addEventListener('pointerdown',startDeleteHold);
+document.addEventListener('keydown',startDeleteHold);
+document.addEventListener('pointerup',cancelDeleteHold);
+document.addEventListener('pointercancel',cancelDeleteHold);
+document.addEventListener('keyup',event=>{if(event.key===' '||event.key==='Enter')cancelDeleteHold()});
+document.addEventListener('pointerout',event=>{
+  if(deleteHoldButton&&getDeleteButton(event.target)===deleteHoldButton&&
+      (!event.relatedTarget||!deleteHoldButton.contains(event.relatedTarget)))cancelDeleteHold();
+});
+document.addEventListener('focusout',event=>{
+  if(deleteHoldButton&&(event.target===deleteHoldButton||deleteHoldButton.contains(event.target)))cancelDeleteHold();
+});
+document.addEventListener('contextmenu',event=>{if(getDeleteButton(event.target))event.preventDefault()});
+window.addEventListener('blur',cancelDeleteHold);
 
 async function openModal(table, rowOrId) {
   modalTable = table; modalTypes = {}; modalMeta = {};

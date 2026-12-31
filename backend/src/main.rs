@@ -121,7 +121,13 @@ async fn list_users(axum::extract::State(s): axum::extract::State<Arc<AppState>>
 async fn login(axum::extract::State(s): axum::extract::State<Arc<AppState>>, axum::extract::Json(body): axum::extract::Json<serde_json::Value>) -> Json<serde_json::Value> {
     let ident = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
     let pass = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    let row = sqlx::query!("SELECT id, password_hash, parent_user_id FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await.unwrap();
+    let row = match sqlx::query!("SELECT id, password_hash, parent_user_id FROM master.users WHERE email=$1 OR username=$1", ident).fetch_optional(&s.pool).await {
+        Ok(row) => row,
+        Err(error) => {
+            tracing::error!("login user lookup failed: {error}");
+            return Json(serde_json::json!({"ok":false,"error":"login service unavailable"}));
+        }
+    };
     match row {
         Some(r) => {
             let ok = bcrypt::verify(pass, &r.password_hash).unwrap_or(false);

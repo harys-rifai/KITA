@@ -44,16 +44,17 @@
 - [x] Session persist di `localStorage` (refresh tidak logout)
 - [x] Ganti profil / logout
 
-### Mode Dewasa (KITA Pro) — sidebar: Dashboard, Keuangan, Keluarga, Alat
-- [x] Dashboard: pengeluaran/pemasukan bulan ini, total transaksi, transaksi terakhir
+### Mode Dewasa (KITA Pro) — sidebar: Dashboard, Keuangan, Keluarga, Laporan, Alat
+- [x] Dashboard ringkas: aksi cepat, transaksi terakhir, pengingat, dan obat aktif
 - [x] Keuangan: daftar semua transaksi + **tambah/edit/hapus** (web bisa CRUD langsung,
       tidak hanya append), filter tipe, pagination
-- [x] Deteksi tagihan berulang (`/api/bills/detect`)
+- [x] Laporan terpusat: ringkasan bulanan, kategori, anggaran, tagihan berulang,
+      ringkasan keluarga, monitoring profil, aktivitas anak, lokasi terbaru, ekspor CSV
+- [x] Keluarga: kelola profil dan permintaan isi ulang, pohon keluarga, acara, dan form
+      tugas/jadwal/obat/pengingat yang terhubung dengan profil
 - [x] Scan struk: upload foto + paste teks OCR (`/api/ocr/parse`, `/api/upload`)
 - [x] Cek penipuan (`/api/scam/check`)
-- [x] Kuota freemium scan (`/api/usage`), ekspor CSV (`/api/export/finance`)
-- [x] Family monitor: ringkasan anak (`/api/summary/child`), jarak ke safe zone,
-      riwayat lokasi
+- [x] Kuota freemium scan (`/api/usage`)
 - [x] Reminder & obat list (read) untuk konteks keluarga
 
 ### Mode Anak (KITA Junior) — sidebar: Quest, Poin, Bantuan
@@ -97,7 +98,7 @@ user_locations, safe_zones), `/api/profile/pin`, `/api/sos`, `/api/scam/check`,
 - [x] Refactor `main.rs`: `api_router()` + listener kedua di 8070
 - [x] `web/index.html`: layout shell (sidebar + topbar + views)
 - [x] Auth & profile picker + PIN
-- [x] Mode dewasa: dashboard, transaksi CRUD, scan, scam, bills, family, tools
+- [x] Mode dewasa: dashboard, transaksi CRUD, keluarga, laporan terpusat, scan, scam, tools
 - [x] Mode anak: quest, poin, profil, bantuan
 - [x] Mode lansia: meds + undo, reminders, SOS
 - [x] i18n ID/EN + offline queue + sync indicator

@@ -13,7 +13,7 @@ fn bd(o: Option<rust_decimal::Decimal>) -> String { o.map(|d| d.to_string()).unw
 async fn main() {
     tracing_subscriber::fmt::init();
     dotenvy::dotenv().ok();
-    let db_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://postgres:Password09!@localhost:5006/db_assitant".into());
+    let db_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://postgres:Password09!@localhost:5006/db_assistant".into());
     let pool = PgPoolOptions::new().max_connections(5).connect(&db_url).await.unwrap();
     let state = Arc::new(AppState { pool });
 

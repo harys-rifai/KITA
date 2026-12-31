@@ -353,7 +353,7 @@ id:{
  'm.scan':'📷 Scan Struk','m.photo':'Foto struk (opsional)','m.ocr':'Atau tempel hasil ketikan / paste teks OCR','m.process':'Proses',
  'm.saved':'✓ Hasil Scan','m.category':'Kategori:','m.fixAmt':'Koreksi nominal','m.saveTx':'Simpan Transaksi',
  'm.photoSaved':'Foto tersimpan','m.needOcr':'Tempel teks hasil OCR dulu (kamera→teks)','m.parseFail':'Gagal parse',
- 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal','m.updated':'Transaksi diperbarui','m.deleted':'Data dihapus',
+ 'm.txSaved':'Transaksi tercatat','m.receiptSaved':'Struk tersimpan','m.fillAmt':'Isi nominal','m.requiredField':'Field ini wajib diisi','m.updated':'Transaksi diperbarui','m.deleted':'Data dihapus',
  'm.scam':'🛡️ Cek Penipuan','m.scamPh':'Tempel pesan mencurigakan di sini…','m.dosage':'Dosis','m.instructions':'Instruksi','m.stock':'Stok',
  'delFail':'Gagal menghapus','saveFail':'Gagal menyimpan',
  'pw.forgot':'Lupa password?','pw.titleF':'Reset Password','pw.titleC':'Ganti Password','pw.old':'Password lama','pw.new':'Password baru','pw.confirm':'Ulangi password baru','pw.submit':'Simpan','pw.errFill':'Isi semua field (password min 4)','pw.done':'Password berhasil disimpan','pw.fail':'Gagal — periksa data','pw.mismatch':'Konfirmasi password tidak sama','pw.forgotSub':'Masukkan email + no. HP terdaftar untuk reset password.'
@@ -425,7 +425,7 @@ en:{
  'm.scan':'📷 Scan Receipt','m.photo':'Receipt photo (optional)','m.ocr':'Or paste OCR text','m.process':'Process',
  'm.saved':'✓ Scan Result','m.category':'Category:','m.fixAmt':'Correct amount','m.saveTx':'Save Transaction',
  'm.photoSaved':'Photo saved','m.needOcr':'Paste OCR text first (camera→text)','m.parseFail':'Parse failed',
- 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount','m.updated':'Transaction updated','m.deleted':'Data deleted',
+ 'm.txSaved':'Transaction recorded','m.receiptSaved':'Receipt saved','m.fillAmt':'Enter amount','m.requiredField':'This field is required','m.updated':'Transaction updated','m.deleted':'Data deleted',
  'm.scam':'🛡️ Scam Check','m.scamPh':'Paste suspicious message here…','m.dosage':'Dosage','m.instructions':'Instructions','m.stock':'Stock',
  'delFail':'Failed to delete','saveFail':'Failed to save',
  'pw.forgot':'Forgot password?','pw.titleF':'Reset Password','pw.titleC':'Change Password','pw.old':'Current password','pw.new':'New password','pw.confirm':'Repeat new password','pw.submit':'Save','pw.errFill':'Fill all fields (min 4 chars)','pw.done':'Password saved','pw.fail':'Failed — check your data','pw.mismatch':'Passwords do not match','pw.forgotSub':'Enter your registered email + phone number to reset.'
@@ -819,9 +819,8 @@ function delTx(id){
 }
 let FIN_FILTER='',FIN_PROF='',REPORT_PROF='';
 function profName(id){const p=(DB._profiles||[]).find(x=>x.id===id);return p?(p.profile_name||('#'+id)):t('fin.account')}
-function profileOptions(selected,includeAccount,withAgeGroup){
-  const account=includeAccount?`<option value="">${t('fin.account')}</option>`:'';
-  return account+(DB._profiles||[]).filter(isFamilyProfile).map(p=>
+function profileOptions(selected,withAgeGroup){
+  return (DB._profiles||[]).filter(isFamilyProfile).map(p=>
     `<option value="${p.id}"${String(selected||'')===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}${withAgeGroup?' — '+t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult')):''}</option>`).join('');
 }
 function renderAdFin(){
@@ -834,7 +833,7 @@ function renderAdFin(){
   const per=10,pages=Math.max(1,Math.ceil(list.length/per));
   if(PAGE_TX>pages)PAGE_TX=pages;
   const slice=list.slice((PAGE_TX-1)*per,PAGE_TX*per);
-  const profOpts=`<option value="">${t('a.all')}</option><option value="__null"${FIN_PROF==='__null'?' selected':''}>${t('fin.account')}</option>`+profileOptions(FIN_PROF,false);
+  const profOpts=`<option value="">${t('a.all')}</option><option value="__null"${FIN_PROF==='__null'?' selected':''}>${t('fin.account')}</option>`+profileOptions(FIN_PROF,true);
   $('view').innerHTML=`
     <div class="page-title">${t('a.allTx')}</div><div class="page-sub">${list.length} ${t('a.tx').toLowerCase()}</div>
     <div class="card" style="margin:16px 0"><div class="grid c4" style="align-items:end">
@@ -881,7 +880,7 @@ function openPlanModal(plan){
   const d=plan||{};
   const selected=d.profile_id??(REPORT_PROF|| (FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null));
   openModal(`<h2>${plan?t('a.edit'):t('fin.planNew')}</h2>
-    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${profileOptions(selected,false)}</select></div>
+    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${profileOptions(selected,true)}</select></div>
     <div class="field"><label>${t('fin.planCat')} *</label><input id="plCat" value="${esc(d.category||'')}" list="plCatDl" placeholder="Makanan, Transport, Tabungan…"><datalist id="plCatDl">${[...new Set(DB.transactions.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div class="grid c2">
       <div class="field"><label>${t('fin.planAmt')} *</label><input id="plAmt" type="number" value="${d.planned_amount??''}" placeholder="500000"></div>
@@ -922,7 +921,7 @@ function renderAdReports(){
   tx.filter(x=>x.transaction_type!=='income').forEach(x=>{const key=x.category||'Lainnya';cats[key]=(cats[key]||0)+Number(x.amount||0)});
   const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5),max=top.length?top[0][1]:1;
   const colors=['#6366f1','#8b5cf6','#ec4899','#f59e0b','#14b8a6'];
-  const options=`<option value="">${t('a.all')}</option>`+profileOptions(REPORT_PROF,false);
+  const options=`<option value="">${t('a.all')}</option>`+profileOptions(REPORT_PROF,true);
   $('view').innerHTML=`
     <div class="page-title">${t('rep.title')}</div><div class="page-sub">${t('rep.sub')}</div>
     <div class="card" style="margin:16px 0"><div class="grid c3" style="align-items:end">
@@ -1117,8 +1116,8 @@ function eventForm(e){
     <div class="actions"><button class="btn" onclick="saveEvent(${e?e.id:'null'})">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
 async function saveEvent(id){
-  const title=$('evTitle').value.trim();if(!title){toast(t('np.nameReq'),true);return}
-  if(!$('evDate').value){toast(t('ev.date'),true);return}
+  const title=$('evTitle').value.trim();if(!title){toast(t('m.requiredField'),true);return}
+  if(!$('evDate').value){toast(t('m.requiredField'),true);return}
   const parts=[...document.querySelectorAll('.evPart:checked')].map(c=>Number(c.value));
   const data={user_id:session.user_id,profile_id:profile?profile.id:null,title,event_type:$('evType').value,
     event_date:$('evDate').value||null,start_time:$('evStart').value||null,end_time:$('evEnd').value||null,
@@ -1148,16 +1147,17 @@ const FAM_FORMS={
     ['title','text','fam.remTitle',1],['reminder_time','time','fam.time',1],
     ['repeat_days','text','fam.repeat',['ALL','EVERYDAY','WEEKDAYS','MON,TUE,WED,THU,FRI']]]},
 };
-function famProfileOpts(sel){return profileOptions(sel,false,true)}
+function famProfileOpts(sel){return profileOptions(sel,true)}
 function famForm(kind,pid){
   if(kind==='rules'){openRules(pid);return}
   const f=FAM_FORMS[kind];if(!f)return;
   const fields=f.fields.map(([name,ty,key,opt])=>{
+    const required=opt===1;
     let inp;
     if(ty==='select')inp=`<select id="ff_${name}">${opt.map(o=>`<option>${o}</option>`).join('')}</select>`;
     else if(Array.isArray(opt))inp=`<input id="ff_${name}" list="dl_${name}" placeholder="${opt.slice(0,3).join(', ')}…"><datalist id="dl_${name}">${opt.map(o=>`<option value="${o}">`).join('')}</datalist>`;
-    else inp=`<input id="ff_${name}" type="${ty==='dt'?'datetime-local':ty==='time'?'time':ty==='number'?'number':'text'}">`;
-    return `<div class="field"><label>${t(key)}${name==='task_title'||name==='medication_name'||name==='title'||name==='reminder_time'||name==='activity_name'?' *':''}</label>${inp}</div>`;
+    else inp=`<input id="ff_${name}" type="${ty==='dt'?'datetime-local':ty==='time'?'time':ty==='number'?'number':'text'}"${required?' required':''}>`;
+    return `<div class="field"><label>${t(key)}${required?' *':''}</label>${inp}</div>`;
   }).join('');
   const parentSel=kind==='task'?`<div class="field"><label>${t('fam.parentTask')}</label><select id="ff_parent_task_id"><option value="">—</option>${(DB.todo_tasks||[]).filter(tk=>Number(tk.profile_id)===Number(pid)).map(tk=>`<option value="${tk.id}">${esc(profName(tk.profile_id))} · ${esc(tk.task_title||'')}</option>`).join('')}</select></div>`:'';
   openModal(`<h2>${t(f.title)}</h2>
@@ -1173,11 +1173,13 @@ function filterParentTasks(){
 }
 async function saveFamForm(kind){
   const f=FAM_FORMS[kind];const data={profile_id:Number($('ff_profile_id').value)};
-  for(const [name] of f.fields){
+  for(const [name,ty,key,required] of f.fields){
     const el=$('ff_'+name);if(!el)continue;
-    let v=el.value.trim();if(v==='')continue;
+    let v=el.value.trim();
+    if(required===1&&!v){toast(t('m.requiredField'),true);el.focus();return}
+    if(v==='')continue;
     if(name==='due_date')v=v.replace('T',' ')+':00';
-    data[name]=v;
+    data[name]=ty==='number'?Number(v):v;
   }
   const pt=$('ff_parent_task_id');if(pt&&pt.value)data.parent_task_id=Number(pt.value);
   const r=await post('/api/crud/'+f.table,data);
@@ -1259,7 +1261,7 @@ function openTxModal(id,prefill){
   const preferredProfile=p.profile_id??(profile&&profile.age_group!=='adult'?profile.id:(FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null));
   const now=new Date(),defaultDateTime=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:defaultDateTime,description:'',profile_id:preferredProfile,...p};
-  const profOpts=`<option value="">${t('fin.account')}</option>`+profileOptions(d.profile_id,false);
+  const profOpts=`<option value="">${t('fin.account')}</option>`+profileOptions(d.profile_id,true);
   openModal(`<h2>${row?t('m.editTx'):t('a.addTx')}</h2>
     <div class="field"><label>${t('m.type')}</label><select id="txType">${['expense','income','bill','receipt'].map(x=>`<option value="${x}"${d.transaction_type===x?' selected':''}>${t('tx.'+x)}</option>`).join('')}</select></div>
     <div class="field"><label>${t('fin.for')}</label><select id="txProfile">${profOpts}</select></div>
@@ -1272,7 +1274,7 @@ function openTxModal(id,prefill){
     <button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
 async function saveTx(id){
-  const amt=Number($('txAmt').value);if(!amt){toast(t('m.fillAmt'),true);return}
+  const amt=Number($('txAmt').value);if(!Number.isFinite(amt)||amt<=0){toast(t('m.fillAmt'),true);return}
   const pidRaw=$('txProfile')?$('txProfile').value:'';
   const data={
     user_id:session.user_id,profile_id:pidRaw?Number(pidRaw):null,transaction_type:$('txType').value,amount:amt,

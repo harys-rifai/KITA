@@ -418,11 +418,10 @@ async fn crud_columns(axum::extract::Path(table): axum::extract::Path<String>, a
           AND tc.constraint_schema=kcu.constraint_schema \
           AND tc.constraint_name=kcu.constraint_name \
           AND tc.table_schema=kcu.table_schema AND tc.table_name=kcu.table_name \
-         JOIN information_schema.constraint_column_usage ccu \
-           ON ccu.constraint_catalog=tc.constraint_catalog \
-          AND ccu.constraint_schema=tc.constraint_schema \
-          AND ccu.constraint_name=tc.constraint_name \
-          AND kcu.position_in_unique_constraint=ccu.ordinal_position \
+          JOIN information_schema.constraint_column_usage ccu \
+            ON ccu.constraint_catalog=tc.constraint_catalog \
+           AND ccu.constraint_schema=tc.constraint_schema \
+           AND ccu.constraint_name=tc.constraint_name \
          WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema=$1 AND tc.table_name=$2"
     ).bind(schema).bind(tname).fetch_all(&s.pool).await {
         Ok(rows) => rows,

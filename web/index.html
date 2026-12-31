@@ -320,7 +320,8 @@ id:{
  'pin.title':'🔐 PIN Diperlukan','pin.sub':'Masukkan PIN untuk mode ini','pin.open':'Buka','pin.err4':'PIN 4 digit','pin.wrong':'PIN salah',
  'mode.eyang':'KITA Eyang','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
  'sync.pending':' menunggu sinkron','sync.ok':'Semua data aman di server','sync.off':'Offline — data tersimpan lokal','sync.done':'Semua data tersinkron ✓',
- 'nav.dashboard':'Dashboard','nav.finance':'Keuangan','nav.family':'Keluarga','nav.tools':'Alat','nav.quest':'Quest','nav.points':'Poin','nav.help':'Bantuan','nav.home':'Beranda',
+ 'nav.dashboard':'Dashboard','nav.finance':'Keuangan','nav.family':'Keluarga','nav.reports':'Laporan','nav.tools':'Alat','nav.quest':'Quest','nav.points':'Poin','nav.help':'Bantuan','nav.home':'Beranda',
+ 'rep.title':'Laporan','rep.sub':'Ringkasan keuangan dan aktivitas keluarga dalam satu tempat','rep.financial':'Ringkasan Keuangan','rep.family':'Ringkasan Keluarga','rep.childActivity':'Aktivitas Anak','rep.latestLoc':'Lokasi Terbaru Anak','rep.noReports':'Belum ada data laporan',
  'a.expMonth':'Pengeluaran bln ini','a.income':'Pemasukan','a.net':'Saldo bersih','a.totalTx':'Total transaksi','a.topCat':'🏷️ Kategori Terbesar',
  'a.quick':'⚡ Aksi Cepat','a.addTx':'＋ Catat Transaksi','a.scan':'📷 Scan Struk','a.scam':'🛡️ Cek Penipuan','a.family':'👨‍👩‍👧 Pantau Keluarga',
  'a.lastTx':'💸 Transaksi Terakhir','a.noTx':'Belum ada transaksi','a.tx':'Transaksi',
@@ -391,7 +392,8 @@ en:{
  'pin.title':'🔐 PIN Required','pin.sub':'Enter PIN for this mode','pin.open':'Open','pin.err4':'4-digit PIN','pin.wrong':'Wrong PIN',
  'mode.eyang':'KITA Senior','mode.junior':'KITA Junior','mode.pro':'KITA Pro',
  'sync.pending':' waiting to sync','sync.ok':'All data safe on server','sync.off':'Offline — data saved locally','sync.done':'All data synced ✓',
- 'nav.dashboard':'Dashboard','nav.finance':'Finance','nav.family':'Family','nav.tools':'Tools','nav.quest':'Quest','nav.points':'Points','nav.help':'Help','nav.home':'Home',
+ 'nav.dashboard':'Dashboard','nav.finance':'Finance','nav.family':'Family','nav.reports':'Reports','nav.tools':'Tools','nav.quest':'Quest','nav.points':'Points','nav.help':'Help','nav.home':'Home',
+ 'rep.title':'Reports','rep.sub':'Family finance and activity summaries in one place','rep.financial':'Financial Summary','rep.family':'Family Summary','rep.childActivity':'Children Activity','rep.latestLoc':"Children's Latest Locations",'rep.noReports':'No report data yet',
  'a.expMonth':'Spending this month','a.income':'Income','a.net':'Net balance','a.totalTx':'Total transactions','a.topCat':'🏷️ Top Categories',
  'a.quick':'⚡ Quick Actions','a.addTx':'＋ Add Transaction','a.scan':'📷 Scan Receipt','a.scam':'🛡️ Scam Check','a.family':'👨‍👩‍👧 Family Monitor',
  'a.lastTx':'💸 Recent Transactions','a.noTx':'No transactions yet','a.tx':'Transaction',
@@ -690,7 +692,7 @@ function logout(){S.set('kita_session',null);S.set('kita_profile',null);location
 
 /* ================= NAV ================= */
 const NAV={
-  adult:[['dashboard','📊','nav.dashboard'],['finance','💸','nav.finance'],['family','👨‍👩‍👧','nav.family'],['tools','🛠️','nav.tools']],
+  adult:[['dashboard','📊','nav.dashboard'],['finance','💸','nav.finance'],['family','👨‍👩‍👧','nav.family'],['reports','📈','nav.reports'],['tools','🛠️','nav.tools']],
   child:[['quest','🗺️','nav.quest'],['points','⭐','nav.points'],['wallet','💰','nav.wallet'],['help','❓','nav.help']],
   senior:[['home','🏠','nav.home'],['wallet','💰','nav.wallet'],['family','👨‍👩‍👧','nav.family']]
 };
@@ -751,6 +753,7 @@ function render(){
     if(currentTab==='dashboard')renderAdDash();
     else if(currentTab==='finance')renderAdFin();
     else if(currentTab==='family')renderAdFamily();
+    else if(currentTab==='reports')renderAdReports();
     else renderAdTools();
   }else if(profile.age_group==='child'){
     if(currentTab==='quest')renderChild();
@@ -771,12 +774,6 @@ function renderAdDash(){
   const inc=tx.filter(t=>t.transaction_type==='income'&&(t.transaction_date||'').startsWith(month)).reduce((a,t)=>a+Number(t.amount||0),0);
   const pending=DB.medication_logs.filter(l=>l.status==='pending').length;
   const activeRem=DB.reminders.filter(r=>r.is_active!==false).length;
-  // top kategori pengeluaran bulan ini
-  const cats={};
-  expTx.forEach(t=>{const c=t.category||'Lainnya';cats[c]=(cats[c]||0)+Number(t.amount||0)});
-  const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const catMax=topCat.length?topCat[0][1]:1;
-  const CAT_COLORS=['#6366f1','#8b5cf6','#ec4899','#f59e0b','#14b8a6'];
   $('view').innerHTML=`
     <div class="grid c4" style="margin-bottom:22px">
       <div class="stat" style="--acc:#ef4444;--acc-soft:#fef2f2"><div class="ic">💸</div><div class="lbl">${t('a.expMonth')}</div><div class="val" style="color:var(--bad)">${fmt(exp)}</div></div>
@@ -796,11 +793,6 @@ function renderAdDash(){
         </div>
         <div class="card" style="margin-top:16px"><h3>${t('a.lastTx')}</h3>
           ${tx.slice(0,8).map(r=>rowTx(r,true)).join('')||'<div class="empty"><span class="eic">🧾</span>'+t('a.noTx')+'</div>'}
-        </div>
-        <div class="card" style="margin-top:16px"><h3>${t('a.topCat')}</h3>
-          ${topCat.map((c,i)=>`<div style="margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><b>${esc(c[0])}</b><span style="color:var(--mut)">${fmt(c[1])}</span></div>
-            <div class="bar" style="margin:0"><i style="width:${Math.round(c[1]/catMax*100)}%;background:${CAT_COLORS[i%5]}"></i></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>'}
         </div>
       </div>
       <div>
@@ -835,8 +827,13 @@ function delTx(id){
   if(navigator.onLine){api('/api/crud/transactions/'+id,{method:'DELETE'}).then(res=>{if(!res||res.ok===false)toast(t('delFail')||'Gagal',true);loadData()})}
   else{enqueue({op:'delete',table:'transactions',id});toast(t('sync.off'))}
 }
-let FIN_FILTER='',FIN_PROF='';
+let FIN_FILTER='',FIN_PROF='',REPORT_PROF='';
 function profName(id){const p=(DB._profiles||[]).find(x=>x.id===id);return p?(p.profile_name||('#'+id)):t('fin.account')}
+function profileOptions(selected,includeAccount,withAgeGroup){
+  const account=includeAccount?`<option value="">${t('fin.account')}</option>`:'';
+  return account+(DB._profiles||[]).filter(isFamilyProfile).map(p=>
+    `<option value="${p.id}"${String(selected||'')===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}${withAgeGroup?' — '+t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult')):''}</option>`).join('');
+}
 function renderAdFin(){
   const tx=myTx();
   const types=['','expense','income','bill','receipt'];
@@ -847,16 +844,15 @@ function renderAdFin(){
   const per=10,pages=Math.max(1,Math.ceil(list.length/per));
   if(PAGE_TX>pages)PAGE_TX=pages;
   const slice=list.slice((PAGE_TX-1)*per,PAGE_TX*per);
-  const profOpts=`<option value="">${t('a.all')}</option><option value="__null">${t('fin.account')}</option>`+(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}"${FIN_PROF===String(p.id)?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
+  const profOpts=`<option value="">${t('a.all')}</option><option value="__null"${FIN_PROF==='__null'?' selected':''}>${t('fin.account')}</option>`+profileOptions(FIN_PROF,false);
   $('view').innerHTML=`
     <div class="page-title">${t('a.allTx')}</div><div class="page-sub">${list.length} ${t('a.tx').toLowerCase()}</div>
-    <div id="finSummary"><div class="empty" style="padding:18px">${t('a.loading')}</div></div>
     <div class="card" style="margin:16px 0"><div class="grid c4" style="align-items:end">
       <div class="field" style="margin:0"><label>${t('fin.for')}</label><select id="finProf" onchange="FIN_PROF=this.value;PAGE_TX=1;renderAdFin()">${profOpts}</select></div>
       <div class="field" style="margin:0"><label>${t('m.type')}</label><select id="finFilter" onchange="FIN_FILTER=this.value;PAGE_TX=1;renderAdFin()">
         ${types.map(x=>`<option value="${x}"${FIN_FILTER===x?' selected':''}>${x?t('tx.'+x):t('a.all')}</option>`).join('')}</select></div>
       <div></div>
-      <div style="display:flex;gap:8px"><button class="btn ghost" onclick="openPlanModal()">＋ ${t('fin.plan')}</button><button class="btn" onclick="openTxModal()">${t('a.addTx')}</button></div>
+      <div style="display:flex;gap:8px"><button class="btn ghost" onclick="go('reports')">📈 ${t('nav.reports')}</button><button class="btn" onclick="openTxModal()">${t('a.addTx')}</button></div>
     </div></div>
     <div class="table-wrap"><table><thead><tr><th>${t('m.date')}</th><th>${t('m.merchant')}</th><th>${t('m.cat')}</th><th>${t('m.type')}</th><th style="text-align:right">${t('m.amount')}</th><th></th></tr></thead><tbody>
     ${slice.map(r=>`<tr>
@@ -871,66 +867,133 @@ function renderAdFin(){
       <button onclick="PAGE_TX=Math.max(1,PAGE_TX-1);renderAdFin()" ${PAGE_TX<=1?'disabled':''}>←</button>
       <span class="pinfo">${PAGE_TX} / ${pages}</span>
       <button onclick="PAGE_TX=Math.min(${pages},PAGE_TX+1);renderAdFin()" ${PAGE_TX>=pages?'disabled':''}>→</button>
-    </div></div>
-    <div class="card" style="margin-top:20px"><h3>${t('a.billsTitle')}</h3><div id="billsBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>`;
-  api('/api/bills/detect?user_id='+session.user_id).then(b=>{
-    const bb=$('billsBox');if(!bb)return;
-    bb.innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences||1}x • ${t('a.last')} ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill amber">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+t('a.makeRem')+'</div>':''}</div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noPattern')+'</div>';
-  });
-  loadFinSummary();
+    </div></div>`;
 }
-function loadFinSummary(){
-  const pid=FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null;
-  const scopeAll=!FIN_PROF;
-  const url='/api/finance/summary?user_id='+session.user_id+(scopeAll?'':'&profile_id='+(pid||'null'));
-  // profile_id=null tidak didukung backend → untuk "akun umum" pakai profile_id=0 sentinel? handle: backend pid parse 0 → filter profile_id=0 (tidak ada) → kosong. Jadi untuk __null kirim tanpa profile_id? itu berarti semua.
+function loadFinSummary(profileFilter){
+  const selected=profileFilter===undefined?FIN_PROF:profileFilter;
+  const url='/api/finance/summary?user_id='+session.user_id+(selected?'&profile_id='+encodeURIComponent(selected):'');
   api(url).then(s=>{
     const box=$('finSummary');if(!box||!s)return;
     const pct=Math.min(100,(s.expense/(s.income||1))*100);
     const planHtml=(s.plans||[]).map(pl=>{
-      const pc=Math.min(100,pl.actual/pl.planned*100);
+      const pc=Math.max(0,Math.min(100,pl.actual/(pl.planned||1)*100));
       const over=pl.actual>pl.planned;
       return `<div class="row-card" style="margin-top:8px"><div class="ic">🎯</div>
         <div class="tx"><b>${esc(pl.category)} <span style="font-weight:500;color:var(--mut);font-size:11px">${pl.profile_id?esc(profName(pl.profile_id)):t('fin.account')}</span></b>
         <div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${over?'var(--bad)':'var(--ok)'}"></i></div>
         <span style="font-size:11px;color:var(--mut)">${fmt(pl.actual)} / ${fmt(pl.planned)}${over?' ⚠️':''}</span></div>
-        <button class="btn ghost sm" style="color:var(--bad)" onclick="delPlan(${pl.id})">✕</button></div>`;
+        <div style="display:flex;gap:4px"><button class="btn ghost sm" onclick="editPlan(${pl.id})">${t('a.edit')}</button><button class="btn ghost sm" style="color:var(--bad)" onclick="delPlan(${pl.id})">✕</button></div></div>`;
     }).join('');
-    box.innerHTML=`<div class="grid c3" style="margin-bottom:14px">
-      <div class="mini"><b style="color:var(--ok)">${fmt(s.income)}</b><span>${t('fin.in')}</span></div>
-      <div class="mini"><b style="color:var(--bad)">${fmt(s.expense)}</b><span>${t('fin.out')}</span></div>
-      <div class="mini"><b style="color:${s.balance>=0?'var(--ok)':'var(--bad)'}">${fmt(s.balance)}</b><span>${t('fin.balance')}</span></div></div>
-      ${(s.by_category||[]).length?`<div class="sec" style="margin-top:0">${t('fin.byCat')}</div>`+s.by_category.slice(0,8).map(c=>
-        `<div class="row-card" style="padding:10px 14px"><div class="tx"><b style="font-size:13px">${esc(c.category)}</b><span>${c.type} • ${c.count}x</span></div><b>${fmt(c.amount)}</b></div>`).join(''):''}
-      ${planHtml?`<div class="sec">${t('fin.plans')}</div>`+planHtml:''}`;
+    box.innerHTML=planHtml?`<div class="sec" style="margin-top:0">${t('fin.plans')}</div>${planHtml}`:`<div class="empty" style="padding:12px">${t('rep.noReports')}</div>`;
   });
 }
-function openPlanModal(){
-  openModal(`<h2>${t('fin.planNew')}</h2>
-    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}">${esc(p.profile_name||('#'+p.id))}</option>`).join('')}</select></div>
-    <div class="field"><label>${t('fin.planCat')} *</label><input id="plCat" list="plCatDl" placeholder="Makanan, Transport, Tabungan…"><datalist id="plCatDl">${[...new Set(DB.transactions.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+function openPlanModal(plan){
+  const d=plan||{};
+  const selected=d.profile_id??(REPORT_PROF|| (FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null));
+  openModal(`<h2>${plan?t('a.edit'):t('fin.planNew')}</h2>
+    <div class="field"><label>${t('fin.for')}</label><select id="plProfile"><option value="">${t('fin.account')}</option>${profileOptions(selected,false)}</select></div>
+    <div class="field"><label>${t('fin.planCat')} *</label><input id="plCat" value="${esc(d.category||'')}" list="plCatDl" placeholder="Makanan, Transport, Tabungan…"><datalist id="plCatDl">${[...new Set(DB.transactions.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div class="grid c2">
-      <div class="field"><label>${t('fin.planAmt')} *</label><input id="plAmt" type="number" placeholder="500000"></div>
-      <div class="field"><label>${t('fin.planMonth')}</label><input id="plMonth" type="month"></div>
+      <div class="field"><label>${t('fin.planAmt')} *</label><input id="plAmt" type="number" value="${d.planned_amount??''}" placeholder="500000"></div>
+      <div class="field"><label>${t('fin.planMonth')}</label><input id="plMonth" type="month" value="${esc((d.period_month||'').slice(0,7))}"></div>
     </div>
-    <div class="field"><label>${t('fam.notes')}</label><input id="plNotes"></div>
-    <div class="actions"><button class="btn" onclick="savePlan()">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+    <div class="field"><label>${t('fam.notes')}</label><input id="plNotes" value="${esc(d.notes||'')}"></div>
+    <div class="actions"><button class="btn" onclick="savePlan(${plan?plan.id:'null'})">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
 }
-async function savePlan(){
+function editPlan(id){
+  const plan=DB.finance_plans.find(p=>String(p.id)===String(id));
+  if(plan)openPlanModal(plan);
+  else toast(t('a.noData'),true);
+}
+async function savePlan(id){
   const cat=$('plCat').value.trim(),amt=Number($('plAmt').value);
-  if(!cat||!amt){toast(t('fin.planReq'),true);return}
+  if(!cat||!Number.isFinite(amt)||amt<=0){toast(t('fin.planReq'),true);return}
   const mo=$('plMonth').value;
   const data={user_id:session.user_id,profile_id:$('plProfile').value?Number($('plProfile').value):null,
     category:cat,planned_amount:amt,period_month:mo?mo+'-01':null,is_active:true,notes:$('plNotes').value||null};
-  const r=await post('/api/crud/finance_plans',data);
-  if(r&&(r.ok||r.ok===undefined)){DB.finance_plans=(await api('/api/crud/finance_plans'))||[];closeModal();loadFinSummary();toast(t('np.done'));}
+  const r=id?await api('/api/crud/finance_plans/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    :await post('/api/crud/finance_plans',data);
+  if(r&&(r.ok||r.ok===undefined)){closeModal();loadData();toast(t('np.done'));}
   else toast(t('saveFail'),true);
 }
 async function delPlan(id){
   if(!confirm(t('pm.delConfirm')))return;
   const r=await api('/api/crud/finance_plans/'+id,{method:'DELETE'});
-  if(r&&(r.ok||r.ok===undefined)){DB.finance_plans=(await api('/api/crud/finance_plans')||[]);loadFinSummary();toast(t('m.deleted'));}
+  if(r&&(r.ok||r.ok===undefined)){loadData();toast(t('m.deleted'));}
   else toast(t('delFail'),true);
+}
+function renderAdReports(){
+  const month=monthStr();
+  let tx=myTx().filter(x=>(x.transaction_date||'').startsWith(month));
+  if(REPORT_PROF)tx=tx.filter(x=>Number(x.profile_id)===Number(REPORT_PROF));
+  const exp=tx.filter(x=>x.transaction_type!=='income').reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const inc=tx.filter(x=>x.transaction_type==='income').reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const cats={};
+  tx.filter(x=>x.transaction_type!=='income').forEach(x=>{const key=x.category||'Lainnya';cats[key]=(cats[key]||0)+Number(x.amount||0)});
+  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,5),max=top.length?top[0][1]:1;
+  const colors=['#6366f1','#8b5cf6','#ec4899','#f59e0b','#14b8a6'];
+  const options=`<option value="">${t('a.all')}</option>`+profileOptions(REPORT_PROF,false);
+  $('view').innerHTML=`
+    <div class="page-title">${t('rep.title')}</div><div class="page-sub">${t('rep.sub')}</div>
+    <div class="card" style="margin:16px 0"><div class="grid c3" style="align-items:end">
+      <div class="field" style="margin:0"><label>${t('fin.for')}</label><select onchange="REPORT_PROF=this.value;renderAdReports()">${options}</select></div>
+      <div class="sub">${month}</div>
+      <button class="btn ghost" onclick="exportCsv()">${t('a.exportCsv')}</button>
+    </div></div>
+    <div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">💰 ${t('rep.financial')}</h3><button class="btn sm" onclick="openPlanModal()">＋ ${t('fin.plan')}</button></div>
+      <div class="grid c3" style="margin:12px 0">
+        <div class="mini"><b style="color:var(--ok)">${fmt(inc)}</b><span>${t('fin.in')}</span></div>
+        <div class="mini"><b style="color:var(--bad)">${fmt(exp)}</b><span>${t('fin.out')}</span></div>
+        <div class="mini"><b style="color:${inc-exp>=0?'var(--ok)':'var(--bad)'}">${fmt(inc-exp)}</b><span>${t('fin.balance')}</span></div>
+      </div>
+      <div id="finSummary"><div class="empty" style="padding:18px">${t('a.loading')}</div></div>
+      <div class="sec">${t('a.topCat')}</div>
+      ${top.map((c,i)=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><b>${esc(c[0])}</b><span style="color:var(--mut)">${fmt(c[1])}</span></div><div class="bar" style="margin:0"><i style="width:${Math.round(c[1]/max*100)}%;background:${colors[i%colors.length]}"></i></div></div>`).join('')||`<div class="empty" style="padding:12px">${t('rep.noReports')}</div>`}
+    </div>
+    <div class="card" style="margin-bottom:16px"><h3>🔁 ${t('a.billsTitle')}</h3><div id="billsBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>
+    <div class="card" style="margin-bottom:16px"><h3>👨‍👩‍👧 ${t('rep.family')}</h3><div id="ovBox"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
+    <div class="card" style="margin-bottom:16px"><h3>💰 ${t('fin.familyTitle')}</h3><div id="finBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>
+    <details class="card" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700">📊 ${t('mon.title')}</summary><p class="sub">${t('mon.sub')}</p><div id="profileMonitoring"></div></details>
+    <div class="grid c2">
+      <div class="card"><h3>🧒 ${t('rep.childActivity')}</h3><div id="famBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>
+      <div class="card"><h3>📍 ${t('rep.latestLoc')}</h3><div id="locBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>
+    </div>`;
+  loadFinSummary(REPORT_PROF);
+  renderProfileMonitoring();
+  loadOverview();
+  loadFamilyFinanceReport();
+  loadChildReports();
+  api('/api/bills/detect?user_id='+session.user_id).then(b=>{
+    const box=$('billsBox');if(!box)return;
+    box.innerHTML=(b||[]).map(x=>`<div class="row-card"><div class="ic">🔁</div><div class="tx"><b>${esc(x.merchant)}</b><span>${x.occurrences||1}x • ${t('a.last')} ${esc((x.last||'').slice(0,10))}</span></div><div><span class="pill amber">${fmt(x.amount)}</span>${x.suggest_reminder?'<div style="font-size:11px;color:var(--mut);margin-top:4px">'+t('a.makeRem')+'</div>':''}</div></div>`).join('')||`<div class="empty" style="padding:18px">${t('a.noPattern')}</div>`;
+  });
+}
+async function loadFamilyFinanceReport(){
+  const f=await api('/api/finance/family?user_id='+session.user_id),box=$('finBox');
+  if(!box||!f)return;
+  const acc=f.account||{};
+  box.innerHTML=`<div class="grid c3" style="margin-bottom:12px">
+    <div class="mini"><b style="color:var(--ok)">${fmt(acc.income)}</b><span>${t('fin.in')}</span></div>
+    <div class="mini"><b style="color:var(--bad)">${fmt(acc.expense)}</b><span>${t('fin.out')}</span></div>
+    <div class="mini"><b>${fmt(acc.balance)}</b><span>${t('fin.balance')}</span></div></div>
+    ${(f.profiles||[]).map(p=>`<div class="row-card"><div class="ic">${p.age_group==='child'?'🧒':p.age_group==='senior'?'👵':'💼'}</div><div class="tx"><b>${esc(p.name)}</b><span>${p.count} tx</span></div>
+      <div style="text-align:right;font-size:12px"><div style="color:var(--ok)">+${fmt(p.income)}</div><div style="color:var(--bad)">−${fmt(p.expense)}</div><b>${fmt(p.balance)}</b></div></div>`).join('')||`<div class="empty">${t('rep.noReports')}</div>`}`;
+}
+async function loadChildReports(){
+  const profiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&isFamilyProfile(p));
+  const box=$('famBox'),locBox=$('locBox');
+  if(!box||!locBox)return;
+  if(!profiles.length){box.innerHTML=`<div class="empty">${t('a.noKid')}</div>`;locBox.innerHTML=`<div class="empty">${t('rep.noReports')}</div>`;return}
+  const rows=await Promise.all(profiles.map(async p=>{
+    const summary=await api('/api/summary/child?profile_id='+p.id);
+    const latest=DB.user_locations.filter(l=>Number(l.profile_id)===Number(p.id)).sort((a,b)=>(b.captured_at||'').localeCompare(a.captured_at||''))[0];
+    return {p,summary:summary||{},latest};
+  }));
+  if($('famBox'))$('famBox').innerHTML=rows.map(({p,summary,latest})=>
+    `<div class="row-card"><div class="ic">🧒</div><div class="tx"><b>${esc(p.profile_name||p.id)}</b><span>Task ${summary.schedule_done||0}/${summary.schedule_total||0} • Poin ${summary.points||0} • Obat ${summary.meds_taken||0}/${summary.meds_total||0}</span>
+    ${latest?`<span style="font-size:11px">📍 ${t('a.locUpdated')} • ${t('a.battery')} ${latest.battery_level??'?'}%</span>`:''}</div></div>`).join('')||`<div class="empty">${t('rep.noReports')}</div>`;
+  if($('locBox'))$('locBox').innerHTML=rows.filter(x=>x.latest).map(({p,latest})=>
+    `<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${esc(p.profile_name||p.id)}</b><span>${Number(latest.latitude).toFixed(5)}, ${Number(latest.longitude).toFixed(5)}</span><span>${esc((latest.captured_at||'').slice(0,16))} • ${t('a.battery')} ${latest.battery_level??'?'}%</span></div></div>`).join('')||`<div class="empty" style="padding:18px">${t('rep.noReports')}</div>`;
 }
 function renderAdFamily(){
   const fams=(DB._profiles||[]).filter(isFamilyProfile);
@@ -944,49 +1007,11 @@ function renderAdFamily(){
           ${acts.map(a=>`<button class="btn ghost sm" onclick="famForm('${a[0]}',${p.id})">${a[1]} ${t(a[2])}</button>`).join('')}
         </div></div>`).join('')||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>'}
       <p class="sub" style="margin-top:10px">${t('fam.hint')}</p></div>
-    <div class="card" style="margin-bottom:16px"><h3>📊 ${t('mon.title')}</h3><p class="sub">${t('mon.sub')}</p><div id="profileMonitoring"></div></div>
     <div class="card" style="margin-bottom:16px"><h3>💊 ${t('req.title')}</h3><div id="refillRequests"></div></div>
     <div class="card" style="margin-bottom:16px"><h3>🌳 ${t('tree.title')}</h3><div id="treeBox"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
-    <div class="card" style="margin-bottom:16px"><h3>📋 ${t('ov.title')}</h3><div id="ovBox"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
-    <div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">📅 ${t('ev.title')}</h3><button class="btn sm" onclick="eventForm(null)">${t('ev.add')}</button></div><div id="evBox" style="margin-top:10px"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>
-    <div id="famBox"><div class="empty"><span class="eic">⏳</span>${t('a.loading')}</div></div>
-    <div class="card" style="margin-top:20px"><h3>${t('a.kidLoc')}</h3><div id="locBox"></div></div>
-    <div class="card" style="margin-top:20px"><h3>💰 ${t('fin.familyTitle')}</h3><div id="finBox"><div class="empty" style="padding:18px">${t('a.loading')}</div></div></div>`;
+    <div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">📅 ${t('ev.title')}</h3><button class="btn sm" onclick="eventForm(null)">${t('ev.add')}</button></div><div id="evBox" style="margin-top:10px"><div class="empty" style="padding:14px">${t('a.loading')}</div></div></div>`;
   renderFamilyRequests();
-  renderProfileMonitoring();
-  api('/api/finance/family?user_id='+session.user_id).then(f=>{
-    const fb=$('finBox');if(!fb||!f)return;
-    const acc=f.account||{};
-    fb.innerHTML=`<div class="grid c3" style="margin-bottom:12px">
-      <div class="mini"><b style="color:var(--ok)">${fmt(acc.income)}</b><span>${t('fin.in')}</span></div>
-      <div class="mini"><b style="color:var(--bad)">${fmt(acc.expense)}</b><span>${t('fin.out')}</span></div>
-      <div class="mini"><b>${fmt(acc.balance)}</b><span>${t('fin.balance')}</span></div></div>
-      ${(f.profiles||[]).map(p=>`<div class="row-card"><div class="ic">${p.age_group==='child'?'🧒':p.age_group==='senior'?'👵':'💼'}</div>
-        <div class="tx"><b>${esc(p.name)}</b><span>${p.count} tx</span></div>
-        <div style="text-align:right;font-size:12px"><div style="color:var(--ok)">+${fmt(p.income)}</div><div style="color:var(--bad)">−${fmt(p.expense)}</div><b>${fmt(p.balance)}</b></div></div>`).join('')}`;
-  });
-  const childProfiles=(DB._profiles||[]).filter(p=>p.age_group==='child'&&isFamilyProfile(p));
-  let html='';
-  childProfiles.forEach(p=>{
-    api('/api/summary/child?profile_id='+p.id).then(sm=>{
-      const loc=DB.user_locations.filter(l=>l.profile_id===p.id).sort((a,b)=>(b.captured_at||'').localeCompare(a.captured_at||''))[0];
-      const zone=loc&&DB.safe_zones.find(z=>z.profile_id===p.id);
-      let dist='';
-      if(loc&&zone&&loc.latitude&&zone.latitude){
-        const R=6371000,dLa=(zone.latitude-loc.latitude)*Math.PI/180,dLo=(zone.longitude-loc.longitude)*Math.PI/180;
-        const h=Math.sin(dLa/2)**2+Math.cos(loc.latitude*Math.PI/180)*Math.cos(zone.latitude*Math.PI/180)*Math.sin(dLo/2)**2;
-        dist=Math.round(2*R*Math.asin(Math.sqrt(h)))+'m '+t('a.from')+' '+zone.zone_name;
-      }
-      html+=`<div class="row-card"><div class="ic">🧒</div><div class="tx"><b>${esc(p.profile_name)}</b>
-        <span>Task ${sm?.schedule_done||0}/${sm?.schedule_total||0} • Poin ${sm?.points||0} • Obat ${sm?.meds_taken||0}/${sm?.meds_total||0}</span>
-        ${loc?`<span style="font-size:11px">📍 ${dist||t('a.locUpdated')} • ${t('a.battery')} ${loc.battery_level??'?'}%</span>`:''}</div></div>`;
-      const fb=$('famBox');if(fb)fb.innerHTML=html||'<div class="empty">'+t('a.noData')+'</div>';
-    });
-  });
-  if(!childProfiles.length)$('famBox').innerHTML='<div class="empty"><span class="eic">🧒</span>'+t('a.noKid')+'</div>';
-  loadOverview();loadEvents();loadTree();
-  const childLocs=DB.user_locations.filter(l=>childProfiles.some(p=>p.id===l.profile_id)).slice(0,8);
-  $('locBox').innerHTML=childLocs.map(l=>`<div class="row-card"><div class="ic">📍</div><div class="tx"><b>${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</b><span>${esc((l.captured_at||'').slice(0,16))} • ${t('a.battery')} ${l.battery_level??'?'}%</span></div></div>`).join('')||'<div class="empty" style="padding:18px">'+t('a.noData')+'</div>';
+  loadEvents();loadTree();
 }
 function renderProfileMonitoring(){
   const box=$('profileMonitoring');if(!box)return;
@@ -1030,24 +1055,21 @@ function renderProfileMonitoring(){
       </div></details>`;
   }).join('')||`<div class="empty">${t('picker.empty')}</div>`;
 }
-/* ---- family tree topology + finance per node ---- */
+/* ---- family tree topology ---- */
 function genLabel(d){return t('gen.d'+(d>=4?'4':d))}
 async function loadTree(){
   const b=$('treeBox');if(!b)return;
-  const [r,ft]=await Promise.all([api('/api/family/members?user_id='+session.user_id),api('/api/family/finance_tree?user_id='+session.user_id)]);
+  const r=await api('/api/family/members?user_id='+session.user_id);
   const ms=(r&&r.members)||[];
-  const fin={};((ft&&ft.nodes)||[]).forEach(n=>fin[n.user_id]=n);
   const byParent={};ms.forEach(m=>{const k=m.parent_user_id||session.user_id;(byParent[k]=byParent[k]||[]).push(m)});
-  const finHtml=f=>f?`<span class="tfin ${f.balance>=0?'pos':'neg'}">+${fmt(f.income)} / −${fmt(f.expense)}</span>`:'';
-  const node=m=>{const f=fin[m.id]||{};const kids=byParent[m.id]||[];
+  const node=m=>{const kids=byParent[m.id]||[];
     return `<div class="tn"><div class="tcard"><div class="tic">${m.member_role==='senior'?'👴':m.member_role==='adult'?'🧑':'🧒'}</div>
       <div class="ttx"><b>${esc(m.username||m.email||('user '+m.id))}</b>
-      <span>${genLabel(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span>${finHtml(f)}</div></div>
+      <span>${genLabel(m.depth||1)} • ${m.member_role||''}${m.profiles&&m.profiles.length?' • '+m.profiles.map(p=>esc(p.profile_name||p.age_group)).join(', '):''}</span></div></div>
       ${kids.length?`<div class="tkids">${kids.map(node).join('')}</div>`:''}</div>`};
   const rootKids=byParent[session.user_id]||[];
-  const rf=fin[session.user_id]||{};
   b.innerHTML=`<div class="ftree"><div class="tn root"><div class="tcard root"><div class="tic">🏠</div>
-    <div class="ttx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span>${finHtml(rf)}</div></div>
+    <div class="ttx"><b>${esc(session.email||'Keluarga')}</b><span>${t('np.parentSelf')}</span></div></div>
     ${rootKids.length?`<div class="tkids">${rootKids.map(node).join('')}</div>`:''}</div></div>`
     ||'<div class="empty" style="padding:14px">'+t('picker.empty')+'</div>';
 }
@@ -1132,10 +1154,7 @@ const FAM_FORMS={
     ['title','text','fam.remTitle',1],['reminder_time','time','fam.time',1],
     ['repeat_days','text','fam.repeat',['ALL','EVERYDAY','WEEKDAYS','MON,TUE,WED,THU,FRI']]]},
 };
-function famProfileOpts(sel){
-  return (DB._profiles||[]).filter(isFamilyProfile).map(p=>
-    `<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.profile_name||('#'+p.id))} — ${t('grp.'+(p.age_group==='child'?'child':p.age_group==='senior'?'senior':'adult'))}</option>`).join('');
-}
+function famProfileOpts(sel){return profileOptions(sel,false,true)}
 function famForm(kind,pid){
   if(kind==='rules'){openRules(pid);return}
   const f=FAM_FORMS[kind];if(!f)return;
@@ -1146,11 +1165,17 @@ function famForm(kind,pid){
     else inp=`<input id="ff_${name}" type="${ty==='dt'?'datetime-local':ty==='time'?'time':ty==='number'?'number':'text'}">`;
     return `<div class="field"><label>${t(key)}${name==='task_title'||name==='medication_name'||name==='title'||name==='reminder_time'||name==='activity_name'?' *':''}</label>${inp}</div>`;
   }).join('');
-  const parentSel=kind==='task'?`<div class="field"><label>${t('fam.parentTask')}</label><select id="ff_parent_task_id"><option value="">—</option>${(DB.todo_tasks||[]).map(tk=>`<option value="${tk.id}">#${tk.profile_id||'?'} ${esc(tk.task_title||'')}</option>`).join('')}</select></div>`:'';
+  const parentSel=kind==='task'?`<div class="field"><label>${t('fam.parentTask')}</label><select id="ff_parent_task_id"><option value="">—</option>${(DB.todo_tasks||[]).filter(tk=>Number(tk.profile_id)===Number(pid)).map(tk=>`<option value="${tk.id}">${esc(profName(tk.profile_id))} · ${esc(tk.task_title||'')}</option>`).join('')}</select></div>`:'';
   openModal(`<h2>${t(f.title)}</h2>
-    <div class="field"><label>${t('fam.for')}</label><select id="ff_profile_id">${famProfileOpts(pid)}</select></div>
+    <div class="field"><label>${t('fam.for')}</label><select id="ff_profile_id"${kind==='task'?' onchange="filterParentTasks()"':''}>${famProfileOpts(pid)}</select></div>
     ${parentSel}${fields}
     <div class="actions"><button class="btn" onclick="saveFamForm('${kind}')">${t('m.save')}</button><button class="btn ghost" onclick="closeModal()">${t('m.cancel')}</button></div>`);
+}
+function filterParentTasks(){
+  const profileId=Number($('ff_profile_id').value),select=$('ff_parent_task_id');
+  if(!select)return;
+  select.innerHTML='<option value="">—</option>'+(DB.todo_tasks||[]).filter(task=>Number(task.profile_id)===profileId)
+    .map(task=>`<option value="${task.id}">${esc(profName(task.profile_id))} · ${esc(task.task_title||'')}</option>`).join('');
 }
 async function saveFamForm(kind){
   const f=FAM_FORMS[kind];const data={profile_id:Number($('ff_profile_id').value)};
@@ -1238,8 +1263,9 @@ async function dashDoScan(){
 function openTxModal(id,prefill){
   const row=id?DB.transactions.find(r=>r.id===id):null;
   const p=prefill||{};
-  const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',profile_id:profile&&profile.age_group!=='adult'?profile.id:null,...p};
-  const profOpts=`<option value="">${t('fin.account')}</option>`+(DB._profiles||[]).filter(isFamilyProfile).map(p=>`<option value="${p.id}"${d.profile_id===p.id?' selected':''}>${esc(p.profile_name||('#'+p.id))}</option>`).join('');
+  const preferredProfile=p.profile_id??(profile&&profile.age_group!=='adult'?profile.id:(FIN_PROF&&FIN_PROF!=='__null'?FIN_PROF:null));
+  const d=row||{transaction_type:'expense',amount:'',merchant_name:'',category:'',transaction_date:new Date().toISOString().slice(0,10),description:'',profile_id:preferredProfile,...p};
+  const profOpts=`<option value="">${t('fin.account')}</option>`+profileOptions(d.profile_id,false);
   openModal(`<h2>${row?t('m.editTx'):t('a.addTx')}</h2>
     <div class="field"><label>${t('m.type')}</label><select id="txType">${['expense','income','bill','receipt'].map(x=>`<option value="${x}"${d.transaction_type===x?' selected':''}>${t('tx.'+x)}</option>`).join('')}</select></div>
     <div class="field"><label>${t('fin.for')}</label><select id="txProfile">${profOpts}</select></div>

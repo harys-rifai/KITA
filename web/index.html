@@ -842,7 +842,7 @@ function renderAdFin(){
       <div class="field" style="margin:0"><label>${t('m.type')}</label><select id="finFilter" onchange="FIN_FILTER=this.value;PAGE_TX=1;renderAdFin()">
         ${types.map(x=>`<option value="${x}"${FIN_FILTER===x?' selected':''}>${x?t('tx.'+x):t('a.all')}</option>`).join('')}</select></div>
       <div></div>
-      <div style="display:flex;gap:8px"><button class="btn ghost" onclick="go('reports')">📈 ${t('nav.reports')}</button><button class="btn" onclick="openTxModal()">${t('a.addTx')}</button></div>
+      <div style="display:flex;gap:8px">${can('reports')?`<button class="btn ghost" onclick="go('reports')">📈 ${t('nav.reports')}</button>`:''}<button class="btn" onclick="openTxModal()">${t('a.addTx')}</button></div>
     </div></div>
     <div class="table-wrap"><table><thead><tr><th>${t('m.date')}</th><th>${t('m.merchant')}</th><th>${t('m.cat')}</th><th>${t('m.type')}</th><th style="text-align:right">${t('m.amount')}</th><th></th></tr></thead><tbody>
     ${slice.map(r=>`<tr>

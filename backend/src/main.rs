@@ -361,9 +361,10 @@ fn table_name(t: &str) -> Option<&'static str> {
 async fn crud_list(axum::extract::Path(table): axum::extract::Path<String>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
     let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
     let q = format!("SELECT row_to_json(t) FROM {} t", qn);
-    let rows: Vec<(serde_json::Value,)> = sqlx::query_as(&q).fetch_all(&s.pool).await.unwrap_or_default();
-    let v: Vec<_> = rows.into_iter().map(|r| r.0).collect();
-    Json(serde_json::json!(v))
+    match sqlx::query_as::<_, (serde_json::Value,)>(&q).fetch_all(&s.pool).await {
+        Ok(rows) => Json(serde_json::json!(rows.into_iter().map(|r| r.0).collect::<Vec<_>>())),
+        Err(e) => Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    }
 }
 async fn crud_get(axum::extract::Path((table,id)): axum::extract::Path<(String,String)>, axum::extract::State(s): axum::extract::State<Arc<AppState>>) -> Json<serde_json::Value> {
     let qn = match table_name(&table) { Some(v)=>v, None=>return Json(serde_json::json!({"ok":false,"error":"unknown table"})) };
@@ -402,14 +403,46 @@ async fn crud_columns(axum::extract::Path(table): axum::extract::Path<String>, a
     let parts: Vec<&str> = qn.split('.').collect();
     let schema = parts.first().copied().unwrap_or("public");
     let tname = parts.get(1).copied().unwrap_or(qn);
-    let rows: Vec<(String, String, String, Option<i32>)> = sqlx::query_as(
-        "SELECT column_name, data_type, is_nullable, character_maximum_length FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
-    ).bind(schema).bind(tname).fetch_all(&s.pool).await.unwrap_or_default();
-    let mut cols: Vec<_> = rows.into_iter().filter(|(c,_,_,_)| c!="id" && c!="password_hash").map(|(c,t,n,l)| serde_json::json!({
-        "name":c,"type":t,"required":n=="NO","max_length":l
-    })).collect();
+    let rows: Vec<(String, String, String, Option<i32>, Option<String>)> = match sqlx::query_as(
+        "SELECT column_name, data_type, is_nullable, character_maximum_length, column_default \
+         FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position"
+    ).bind(schema).bind(tname).fetch_all(&s.pool).await {
+        Ok(rows) => rows,
+        Err(e) => return Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    };
+    let foreign_keys: Vec<(String, String, String, String)> = match sqlx::query_as(
+        "SELECT kcu.column_name, ccu.table_schema, ccu.table_name, ccu.column_name \
+         FROM information_schema.table_constraints tc \
+         JOIN information_schema.key_column_usage kcu \
+           ON tc.constraint_catalog=kcu.constraint_catalog \
+          AND tc.constraint_schema=kcu.constraint_schema \
+          AND tc.constraint_name=kcu.constraint_name \
+          AND tc.table_schema=kcu.table_schema AND tc.table_name=kcu.table_name \
+         JOIN information_schema.constraint_column_usage ccu \
+           ON ccu.constraint_catalog=tc.constraint_catalog \
+          AND ccu.constraint_schema=tc.constraint_schema \
+          AND ccu.constraint_name=tc.constraint_name \
+          AND kcu.position_in_unique_constraint=ccu.ordinal_position \
+         WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema=$1 AND tc.table_name=$2"
+    ).bind(schema).bind(tname).fetch_all(&s.pool).await {
+        Ok(rows) => rows,
+        Err(e) => return Json(serde_json::json!({"ok":false,"error":e.to_string()})),
+    };
+    let references: std::collections::HashMap<String, serde_json::Value> = foreign_keys.into_iter()
+        .map(|(column, ref_schema, ref_table, ref_column)| {
+            (column, serde_json::json!({"schema":ref_schema,"table":ref_table,"column":ref_column}))
+        }).collect();
+    let mut cols: Vec<_> = rows.into_iter().filter(|(c,_,_,_,_)| c!="id" && c!="password_hash").map(|(c,t,n,l,d)| {
+        let mut col = serde_json::json!({
+            "name":c,"type":t,"required":n=="NO","has_default":d.is_some(),"max_length":l
+        });
+        if let Some(reference) = references.get(&c) {
+            col["references"] = reference.clone();
+        }
+        col
+    }).collect();
     if qn == "master.users" {
-        cols.push(serde_json::json!({"name":"password","type":"password","required":false,"max_length":null}));
+        cols.push(serde_json::json!({"name":"password","type":"password","required":false,"has_default":false,"max_length":null}));
     }
     Json(serde_json::json!({"ok":true,"columns":cols}))
 }

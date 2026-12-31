@@ -71,12 +71,12 @@ fi
 echo "Applying schema_clean.sql..."
 "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$SCRIPT_DIR/scripts/schema_clean.sql" >/dev/null 2>&1 || true
 
-# 3. Apply migrations (in order) - idempotent
-for mig in "$SCRIPT_DIR"/scripts/migration_v*.sql; do
+# 3. Apply migrations in numeric version order - idempotent
+while IFS= read -r -d '' mig; do
     [ -f "$mig" ] || continue
     echo "Applying $(basename "$mig")..."
     "$PSQL" -h localhost -p 5006 -U postgres -d db_assistant -v ON_ERROR_STOP=1 -f "$mig" >/dev/null 2>&1 || true
-done
+done < <(printf '%s\0' "$SCRIPT_DIR"/scripts/migration_v*.sql | sort -zV)
 
 # 3b. Apply complete migration (missing tables/views referenced by Rust code)
 if [ -f "$SCRIPT_DIR/scripts/migration_complete.sql" ]; then

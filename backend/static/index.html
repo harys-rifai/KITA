@@ -226,6 +226,8 @@ body.dark .pill-red{color:#f87171}body.dark .pill-amber{color:#fbbf24}body.dark 
 .form-group label{font-size:12px;font-weight:600;color:var(--muted)}
 .form-group input,.form-group select,.form-group textarea{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13.5px;background:var(--bg);color:var(--text);font-family:inherit}
 .form-group input:focus,.form-group select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.relation-link{border:0;background:none;color:var(--primary);font:inherit;text-align:left;text-decoration:underline;text-decoration-color:transparent;cursor:pointer}
+.relation-link:hover{text-decoration-color:currentColor}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
 
 /* Dashboard extras */
@@ -749,7 +751,7 @@ async function api(path, opts = {}) {
 }
 
 // Kolom teknis yang disembunyikan dari tabel & form agar tampilan simple
-const HIDDEN_COLS = new Set(['id','created_at','updated_at','last_modified_at','password_hash','version']);
+const HIDDEN_COLS = new Set(['id','created_at','updated_at','last_modified_at','password_hash']);
 function colsOf(rows) {
   if (!rows || !rows.length) return [];
   return Object.keys(rows[0]).filter(c => !HIDDEN_COLS.has(c));
@@ -763,18 +765,19 @@ function fieldType(c, ctype, sampleVal, isObj, dvals){
   if (ctype === 'password' || c === 'password' || c === 'password_hash') return 'password';
   if (isObj || /json/.test(ctype)) return 'long';
   if (ctype === 'text' || /description|notes|message|content|body|address|config_value|features|raw_ocr_text/i.test(c)) return 'long';
-  if (ctype === 'boolean' || isBoolish(c, sampleVal)) return 'bool';
+  if (ctype === 'boolean') return 'bool';
   if (/^(smallint|integer|bigint)$/.test(ctype)) return 'int';
   if (/numeric|decimal|real|double/.test(ctype)) return 'num';
   if (ctype === 'date') return 'date';
   if (/^timestamp/.test(ctype)) return 'dt';   // cek timestamp DULU — "timestamp" diawali "time"
   if (/^time/.test(ctype)) return 'time';
+  if (isBoolish(c, sampleVal)) return 'bool';
   if (dvals && dvals.length) return 'select';
   if (/e-?mail/.test(c)) return 'email';
   if (/url|link|website/.test(c)) return 'url';
   return 'text';
 }
-function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function escAttr(s){ return escapeHtml(s); }
 function pillClass(col, v){
   const s = String(v).toLowerCase();
   if (['true','1','yes','done','active','paid','completed','taken','synced','success','ok','read'].includes(s)) return 'pill-green';
@@ -791,16 +794,38 @@ function cellHtml(col, v, sample){
     if (/^(true|false|0|1|yes|no|done|pending|active|inactive|paid|unpaid|completed|taken|missed|read|unread|success|failed|ok|error|warn|scheduled|processing|queued|trial|low|partial|cancelled|synced)$/i.test(s))
       return '<span class="pill '+pillClass(col,v)+'">'+s+'</span>';
   }
-  if (typeof v === 'object') return '<span class="pill-raw">'+JSON.stringify(v).slice(0,60)+'</span>';
+  if (typeof v === 'object') return '<span class="pill-raw">'+escapeHtml(JSON.stringify(v).slice(0,60))+'</span>';
   const str = String(v);
-  if (str.length > 60) return '<span title="'+str.replace(/"/g,'&quot;')+'">'+str.slice(0,60)+'…</span>';
-  return str;
+  if (str.length > 60) return '<span title="'+escapeHtml(str)+'">'+escapeHtml(str.slice(0,60))+'…</span>';
+  return escapeHtml(str);
 }
 
 const CRUD_TABLES = new Set(['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions','finance_plans']);
 
+function escapeHtml(value){
+  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function relationRows(table){
+  const rows = window['_' + table];
+  return Array.isArray(rows) ? rows : [];
+}
+function relationLabel(row){
+  const labelColumns = ['profile_name','email','username','device_name','medication_name','task_title','activity_name','title','zone_name','event_name','version','config_key','key','name'];
+  const name = labelColumns.map(c => row[c]).find(v => v !== null && v !== undefined && String(v).trim() !== '');
+  return name === undefined ? '#'+row.id : String(name)+' · #'+row.id;
+}
+function relationCellHtml(ref, value){
+  if (value === null || value === undefined || value === '') return '<span style="color:var(--faint)">—</span>';
+  const id = String(value);
+  const target = relationRows(ref.table).find(row => String(row[ref.column]) === id);
+  const label = target ? relationLabel(target) : 'Data tidak ditemukan · #'+id;
+  const handler = "openModal('"+ref.table+"',"+JSON.stringify(id)+")";
+  return '<button class="relation-link" onclick="'+escapeHtml(handler)+'" title="Buka data terkait">'+escapeHtml(label)+'</button>';
+}
+
 function tableHtml(rows, prefix) {
   const cols = colsOf(rows);
+  const relations = window['_relations_' + prefix] || {};
   const canEdit = CRUD_TABLES.has(prefix);
   if (!rows || !rows.length) return '<div class="table-card"><div class="empty">'+icon('i-inbox','width:36px;height:36px')+'<div>'+t('empty')+'</div></div></div>';
   const p = pageState[prefix] || 1;
@@ -812,7 +837,7 @@ function tableHtml(rows, prefix) {
   h += '<th style="width:150px;text-align:right">'+t('actions')+'</th></tr></thead><tbody>';
   list.forEach((r, i) => {
     h += '<tr><td class="td-id">'+(start+i+1)+'</td>';
-    cols.forEach(c => { h += '<td>'+cellHtml(c, r[c], rows[0][c])+'</td>'; });
+    cols.forEach(c => { h += '<td>'+(relations[c] ? relationCellHtml(relations[c], r[c]) : cellHtml(c, r[c], rows[0][c]))+'</td>'; });
     h += '<td class="actions-cell" style="text-align:right">'+
       (canEdit ?
         '<button class="btn btn-sm btn-outline" onclick="openModal(\''+prefix+'\','+r.id+')">'+icon('i-edit')+'Edit</button>'+
@@ -836,9 +861,32 @@ function goPage(prefix, p) { pageState[prefix] = p; renderTable(prefix); }
 
 async function loadTable(table) {
   const rows = await api('/api/crud/' + table);
-  if (rows == null) return [];
+  if (rows == null || (!Array.isArray(rows) && rows.ok === false)) {
+    window['_loadError_' + table] = rows && rows.error ? rows.error : 'network error';
+    toast('Gagal memuat tabel '+table+': '+window['_loadError_' + table], true);
+    window['_' + table] = [];
+    return [];
+  }
+  delete window['_loadError_' + table];
   window['_' + table] = Array.isArray(rows) ? rows : (rows.data || []);
   return window['_' + table];
+}
+async function loadTableRelations(table) {
+  const result = await api('/api/crud/' + table + '/columns');
+  if (!result || result.ok === false) {
+    toast('Gagal memuat relasi tabel '+table+': '+(result && result.error ? result.error : 'network error'), true);
+    window['_relations_' + table] = {};
+    return false;
+  }
+  window['_relations_' + table] = Object.fromEntries((result.columns || [])
+    .filter(column => column.references)
+    .map(column => [column.name, column.references]));
+  return true;
+}
+async function loadReferencedRows(table) {
+  if (Array.isArray(window['_' + table]) && !window['_loadError_' + table]) return relationRows(table);
+  const rows = await loadTable(table);
+  return window['_loadError_' + table] ? null : rows;
 }
 async function renderTable(table) {
   const rows = window['_' + table] || [];
@@ -848,7 +896,10 @@ async function renderTable(table) {
 
 async function loadTables() {
   const tables = ['users','user_profiles','billing_history','user_devices','login_history','transactions','medications','medication_logs','child_schedules','todo_tasks','user_locations','safe_zones','reminders','sync_status','app_telemetry','config','notify_issue','apps_versions','backend_versions','finance_plans'];
-  await Promise.all(tables.map(t => loadTable(t).then(() => renderTable(t))));
+  await Promise.all(tables.map(async t => {
+    await Promise.all([loadTable(t), loadTableRelations(t)]);
+    renderTable(t);
+  }));
 }
 
 // Refresh semua bagian turunan (stats, chart, recent tx, reports, notif)
@@ -918,7 +969,7 @@ async function loadAll() {
 // Setelah CRUD: refresh tabel terkait + semua bagian turunan (stats/chart/report/notif)
 async function refreshAfterMutation(table) {
   await loadTable(table);
-  renderTable(table);
+  CRUD_TABLES.forEach(renderTable);
   refreshDerived();
 }
 
@@ -942,11 +993,31 @@ async function openModal(table, rowOrId) {
   document.getElementById('modalTitle').innerHTML = '<span class="picon">'+icon(meta.i)+'</span>'+(row ? t('edit')+' '+t(meta.t) : t('add')+' '+t(meta.t));
   const rows = window['_' + table] || [];
   const sample = rows[0] || {};
-  // Metadata kolom (nama + tipe data) dari server — tetap akurat walau tabel kosong
-  let colsMeta = null;
-  try { const r = await api('/api/crud/' + table + '/columns'); if (r && r.columns) colsMeta = r.columns; } catch(e) {}
+  const metaResult = await api('/api/crud/' + table + '/columns');
+  if (!metaResult || metaResult.ok === false) {
+    toast('Gagal memuat struktur tabel: '+(metaResult && metaResult.error ? metaResult.error : 'network error'), true);
+    return;
+  }
+  const colsMeta = metaResult.columns || [];
   let cols = colsMeta ? colsMeta.map(c => c.name).filter(c => !HIDDEN_COLS.has(c)) : colsOf(rows.length ? rows : [{}]);
   if (!cols.length) cols = ['value'];
+  const columnMeta = Object.fromEntries(colsMeta.map(column => [column.name, column]));
+  cols.sort((a, b) => {
+    const left = columnMeta[a] || {}, right = columnMeta[b] || {};
+    const leftGroup = left.references ? 0 : (left.required && (!left.has_default || modalId) ? 1 : 2);
+    const rightGroup = right.references ? 0 : (right.required && (!right.has_default || modalId) ? 1 : 2);
+    return leftGroup - rightGroup || colsMeta.findIndex(c => c.name === a) - colsMeta.findIndex(c => c.name === b);
+  });
+  const relationOptions = {};
+  for (const c of cols) {
+    const ref = columnMeta[c] && columnMeta[c].references;
+    if (!ref) continue;
+    relationOptions[c] = await loadReferencedRows(ref.table);
+    if (relationOptions[c] === null) {
+      toast('Gagal memuat data relasi untuk kolom '+c, true);
+      return;
+    }
+  }
   // Nilai unik per kolom teks -> kandidat dropdown
   const distinct = {};
   cols.forEach(c => {
@@ -960,16 +1031,38 @@ async function openModal(table, rowOrId) {
     const cmeta = colsMeta ? (colsMeta.find(x => x.name === c) || {}) : {};
     const ctype = cmeta.type || '';
     modalTypes[c] = ctype;
-    modalMeta[c] = { req: !!cmeta.required, max: cmeta.max_length || 0 };
+    modalMeta[c] = {
+      req: !!cmeta.required,
+      max: cmeta.max_length || 0,
+      hasDefault: !!cmeta.has_default
+    };
     let val = row ? row[c] : '';
     const isObj = val !== null && typeof val === 'object';
     if (isObj) val = JSON.stringify(val);
     if (val === null || val === undefined) val = '';
     const ft = fieldType(c, ctype, sample[c], isObj, distinct[c]);
     const m = modalMeta[c] || {};
-    const attrs = (m.req ? ' required' : '') + (m.max ? ' maxlength="'+m.max+'"' : '');
-    const lbl = '<div class="form-group"><label>'+c.replace(/_/g,' ')+(m.req?' <b style="color:var(--bad)">*</b>':'')+'</label>';
-    if (ft === 'bool') {
+    const required = m.req && (modalId !== null || !m.hasDefault);
+    const attrs = (required ? ' required' : '') + (m.max ? ' maxlength="'+m.max+'"' : '');
+    const lbl = '<div class="form-group"><label>'+escapeHtml(c.replace(/_/g,' '))+(required?' <b style="color:var(--bad)">*</b>':'')+'</label>';
+    if (cmeta.references) {
+      const ref = cmeta.references;
+      const options = relationOptions[c] || [];
+      const current = String(val);
+      let optionHtml = required ? '' : '<option value="">'+(m.hasDefault ? 'Gunakan nilai default' : 'Tidak terkait')+'</option>';
+      options.forEach(option => {
+        const optionValue = option[ref.column];
+        const selected = String(optionValue) === current ? ' selected' : '';
+        optionHtml += '<option value="'+escAttr(optionValue)+'"'+selected+'>'+escapeHtml(relationLabel(option))+'</option>';
+      });
+      if (current && !options.some(option => String(option[ref.column]) === current)) {
+        optionHtml += '<option value="'+escAttr(current)+'" selected>ID tidak ditemukan · #'+escapeHtml(current)+'</option>';
+      }
+      if (!options.length) {
+        optionHtml += '<option value="" disabled>(Belum ada data pada tabel '+escapeHtml(ref.table)+')</option>';
+      }
+      body += lbl+'<select name="'+c+'"'+attrs+'>'+optionHtml+'</select></div>';
+    } else if (ft === 'bool') {
       const cur = String(val).toLowerCase();
       body += lbl+'<select name="'+c+'"'+attrs+'><option value="true"'+(cur==='true'||cur==='1'||cur==='yes'?' selected':'')+'>'+t('trueActive')+'</option><option value="false"'+(cur==='false'||cur==='0'||cur==='no'||cur===''?' selected':'')+'>'+t('falseInactive')+'</option></select></div>';
     } else if (ft === 'select') {
@@ -1018,17 +1111,21 @@ async function doReset() {
 }
 async function saveModal() {
   const form = document.getElementById('modalForm');
+  if (!form.reportValidity()) return;
   const data = {};
   let missing = null;
   new FormData(form).forEach((v, k) => {
     const ct = modalTypes[k] || '';
     const m = modalMeta[k] || {};
-    if (m.req && String(v).trim() === '') { missing = k; return; }
+    if (m.req && (modalId !== null || !m.hasDefault) && String(v).trim() === '') { missing = k; return; }
     const isInt = /^(smallint|integer|bigint)$/.test(ct);
     const isNum = isInt || /numeric|decimal|real|double/.test(ct);
     const isJson = /json/.test(ct);
-    const isTyped = isNum || isJson || ct === 'boolean' || /^(date|time|timestamp)/.test(ct);
-    if (v === '') { data[k] = isTyped ? null : ''; return; }
+    if (v === '') {
+      if (!modalId && m.hasDefault) return;
+      data[k] = null;
+      return;
+    }
     if (ct === 'boolean' || (!ct && isBoolish(k) && (v === 'true' || v === 'false'))) { data[k] = (v === 'true'); return; }
     if (isJson) { try { data[k] = JSON.parse(v); } catch(e) { data[k] = JSON.stringify(v); } return; }
     if (isInt) { const n = Number(v); data[k] = isNaN(n) ? v : Math.round(n); return; }

@@ -286,4 +286,13 @@ Ayah memotret kertas tagihan atau mengetik manual: "Beli token listrik sebelum j
 Masuk ke tabel todo_tasks dengan prioritas 'HIGH'.
 Muncul di dasbor mode Dewasa sebagai daftar tugas yang bisa dicentang kapan saja.
 
+## Relasi tabel pada admin
+
+Backend yang dijalankan melalui `run.sh` memakai `scripts/schema_clean.sql` dengan
+primary key `SERIAL`/`INTEGER`; tipe FK pada migrasi harus mengikuti skema
+operasional ini. `migration_v6.sql` membuat relasi rencana keuangan ke akun dan
+profil. `migration_v12.sql` menambahkan relasi tugas induk-anak serta relasi
+akun/profil untuk kegiatan keluarga. Migrasi dijalankan menurut nomor versi.
+Modal CRUD admin mengambil metadata FK dari PostgreSQL untuk menampilkan pilihan
+data terkait, sedangkan kolom FK pada tabel menampilkan label yang dapat dibuka.
 
